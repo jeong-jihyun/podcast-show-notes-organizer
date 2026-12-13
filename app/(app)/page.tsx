@@ -14,6 +14,7 @@ export default async function Home() {
   const c = counts[0] ?? { working: 0, waiting: 0 };
   return (
     <>
+      <div className="dash">
       <div className="hero">
         <p>이번 달 남은 처리 분량</p>
         <div className="big">{usage.remaining}<small>분</small></div>
@@ -24,10 +25,11 @@ export default async function Home() {
         <div><b style={{ color: "var(--low)" }}>{c.waiting}편</b><span>확인 대기</span></div>
         <div><b style={{ color: "var(--dark)" }}>{usage.remaining}분</b><span>남은 분량</span></div>
       </div>
+      </div>
       {c.working + c.waiting === 0 && (
         <Empty icon="mic" title="녹음을 올리면 쇼노트 초안을 만들어 드려요" sub="제목·게스트·녹음 파일(또는 대본)만 넣으면 돼요" />
       )}
-      <Link href="/episodes/new" className="btn"><Icon name="mic" />녹음 올리기</Link>
+      <div className="home-actions"><Link href="/episodes/new" className="btn"><Icon name="mic" />녹음 올리기</Link></div>
     </>
   );
 }
