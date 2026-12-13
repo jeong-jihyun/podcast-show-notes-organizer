@@ -9,7 +9,7 @@ export type PlanFile = { pathname: string; name: string; size: number };
 export type { Plan };
 
 async function blobBuffer(pathname: string) {
-  if (process.env.NODE_ENV !== "production" && process.env.LOCAL_PG_URL) {
+  if ((process.env.NODE_ENV !== "production" || process.env.LOCAL_TEST === "1") && process.env.LOCAL_PG_URL) {
     const fs = await import("node:fs");
     return fs.readFileSync(`/tmp/planfiles/${pathname.replace(/\//g, "_")}`);
   }

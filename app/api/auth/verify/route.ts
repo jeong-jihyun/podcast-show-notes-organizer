@@ -12,6 +12,6 @@ export async function GET(req: Request) {
   const rows = (await sql`update login_tokens set used_at = now()
     where token_hash = ${hash(token)} and used_at is null and expires_at > now() returning email`) as { email: string }[];
   if (!rows[0]) return fail("expired");
-  const session = await startSession(rows[0].email, { provider: "email" });
+  const session = await startSession(rows[0].email, { provider: "email" }, req);
   return withSession(NextResponse.redirect(new URL("/", url.origin)), session);
 }

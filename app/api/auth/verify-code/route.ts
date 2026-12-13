@@ -22,6 +22,6 @@ export async function POST(req: Request) {
     return err(400, `번호가 맞지 않아요 (${4 - last[0].attempts}번 더 할 수 있어요)`);
   }
   await sql`update login_tokens set used_at = now() where token_hash = ${last[0].token_hash}`;
-  const session = await startSession(email, { provider: "email" });
+  const session = await startSession(email, { provider: "email" }, req);
   return withSession(NextResponse.json({ data: { ok: true } }), session);
 }

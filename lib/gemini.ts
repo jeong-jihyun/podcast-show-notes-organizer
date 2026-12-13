@@ -3,7 +3,7 @@ const BASE = "https://generativelanguage.googleapis.com";
 const KEY = () => process.env.GEMINI_API_KEY || "";
 export const MODEL = () => process.env.GEMINI_MODEL || "gemini-2.5-flash";
 // 로컬 시험 전용 가짜 AI (개발 모드 + GEMINI_FAKE). 배포에선 동작 안 함
-export const FAKE = process.env.NODE_ENV !== "production" ? process.env.GEMINI_FAKE || "" : "";
+export const FAKE = (process.env.NODE_ENV !== "production" || process.env.LOCAL_TEST === "1") ? process.env.GEMINI_FAKE || "" : "";
 export const geminiReady = () => Boolean(KEY()) || Boolean(FAKE);
 
 export class GeminiError extends Error {

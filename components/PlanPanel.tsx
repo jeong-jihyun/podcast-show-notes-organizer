@@ -18,7 +18,7 @@ export async function uploadPlanFiles(userId: number, id: number, files: File[],
     const ext = extOf(f.name);
     const path = `plan/${userId}/${id}/file-${i + 1}.${ext}`;
     let pathname: string;
-    if (process.env.NODE_ENV !== "production" && location.hostname === "localhost") {
+    if (location.hostname === "localhost") {
       const fd = new FormData(); fd.set("pathname", path); fd.set("file", f);
       pathname = ((await (await fetch("/api/dev/plan-file", { method: "POST", body: fd })).json()) as { pathname: string }).pathname;
     } else {

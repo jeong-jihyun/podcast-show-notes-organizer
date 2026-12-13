@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { getUser } from "@/lib/auth";
 
 export async function POST(req: Request) {
-  if (process.env.NODE_ENV === "production" || !process.env.LOCAL_PG_URL) return new NextResponse(null, { status: 404 });
+  if ((process.env.NODE_ENV === "production" && process.env.LOCAL_TEST !== "1") || !process.env.LOCAL_PG_URL) return new NextResponse(null, { status: 404 });
   const user = await getUser();
   const fd = await req.formData();
   const pathname = String(fd.get("pathname") ?? "");

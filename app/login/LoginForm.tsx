@@ -6,6 +6,7 @@ const ERR: Record<string, string> = {
   invalid: "로그인 링크가 올바르지 않아요. 다시 받아 주세요.",
   oauth: "로그인하지 못했어요. 다시 시도하거나 다른 방법으로 로그인해 주세요.",
   oauth_cancel: "로그인을 취소했어요.",
+  bye: "탈퇴가 끝났어요. 그동안 이용해 주셔서 고마워요.",
   oauth_off: "이 로그인 방법은 아직 준비 중이에요. 메일 번호로 로그인해 주세요.",
 };
 
@@ -64,9 +65,9 @@ export default function LoginForm({ error, google, kakao, naver = false }: { err
       )}
       <form onSubmit={send} noValidate>
         <label className="f" htmlFor="email">메일 주소</label>
-        <input id="email" className={`input ${msg ? "err" : ""}`} type="email" inputMode="email" autoComplete="email"
+        <input id="email" className={`input ${msg && msg !== ERR.bye ? "err" : ""}`} type="email" inputMode="email" autoComplete="email"
           placeholder="host@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        {msg && <p className="ferr" role="alert">{msg}</p>}
+        {msg && <p className={msg === ERR.bye ? "info" : "ferr"} role="alert">{msg}</p>}
         <button className="btn" disabled={!email || busy}>{busy ? "보내는 중…" : "로그인 번호 받기"}</button>
         <p className="muted small" style={{ textAlign: "center" }}>비밀번호 없이, 메일로 받은 숫자 6개로 로그인해요. 한 번 로그인하면 1년 동안 유지돼요.</p>
       </form>

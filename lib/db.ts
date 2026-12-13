@@ -2,7 +2,7 @@ import { neon } from "@neondatabase/serverless";
 
 const url = process.env.DATABASE_URL || process.env.POSTGRES_URL || "";
 // 로컬 시험 전용: 개발 모드에서 LOCAL_PG_URL이 있으면 로컬 Postgres를 같은 방식으로 쓴다 (배포에선 동작 안 함)
-const localPg = process.env.NODE_ENV !== "production" ? process.env.LOCAL_PG_URL || "" : "";
+const localPg = (process.env.NODE_ENV !== "production" || process.env.LOCAL_TEST === "1") ? process.env.LOCAL_PG_URL || "" : "";
 export const hasDb = Boolean(url || localPg);
 
 type Sql = ReturnType<typeof neon>;
@@ -90,6 +90,11 @@ const SCHEMA = [
   `alter table login_tokens add column if not exists code_hash text`,
   `alter table login_tokens add column if not exists attempts int not null default 0`,
   `alter table users add column if not exists provider text`,
+  `alter table users add column if not exists agreed_at timestamptz`,
+  `alter table sessions add column if not exists device_id text`,
+  `alter table sessions add column if not exists user_agent text`,
+  `alter table sessions add column if not exists ip text`,
+  `alter table sessions add column if not exists last_seen timestamptz`,
   `alter table episodes add column if not exists plan_error text`,
   `alter table episodes add column if not exists plan_json jsonb`,
   `alter table episodes add column if not exists plan_files jsonb`,

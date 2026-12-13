@@ -435,3 +435,30 @@ a.type-card { text-decoration: none; }
 .legal ul { padding-left: 20px; margin: 0; }
 .legal-links { text-align: center; font-size: 12px; color: var(--muted); margin-top: 18px; }
 .legal-links a { color: inherit; margin: 0 6px; }
+.agree-box { margin: 18px 0 6px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.agree-box label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.agree-box input[type=checkbox] { width: 22px; height: 22px; accent-color: #5B3FD9; flex: none; }
+.agree-all { border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.agree-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.agree-row em { font-style: normal; color: #5B3FD9; font-weight: 700; }
+.agree-row a { flex: none; padding: 10px 6px; font-size: 13px; color: var(--muted); }
+.device-list { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; gap: 8px; }
+.device-list li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; }
+.device-list li > div { flex: 1; min-width: 0; }
+.device-list .now { font-size: 12px; font-weight: 700; color: #5B3FD9; }
+.danger-zone { border-color: #F3C9C9; }
+/* 사용성 점검 반영: 손가락으로 누르기 쉬운 크기, 아이폰 입력칸 확대 방지 */
+.btn.danger { background: #D64545; color: #fff; box-shadow: none; }
+.btn.danger:disabled { opacity: .45; }
+.text-link { display: inline-block; padding: 8px 2px; margin: -8px 0; }
+.legal-links a { display: inline-block; padding: 10px 6px; }
+.edit-btn, .copy-btn { min-height: 40px; padding: 0 14px; }
+.plan-files button { padding: 10px; margin: -6px -6px -6px 0; }
+.auth-links button { padding: 10px 4px; }
+@media (max-width: 599px) { input.input, textarea.input, select.input, .input, textarea, select { font-size: 16px; } }
+.ev { min-height: 36px; }
+.notes .ev, button.ev { min-height: 36px; }
+@media (max-width: 599px) { input:not([type=checkbox]):not([type=radio]):not([type=file]) { font-size: 16px; } }
+.bar { overflow: hidden; }
+.note-card .ev { min-height: 36px; }
+@media (max-width: 599px) { input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { font-size: 16px !important; } }

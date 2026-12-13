@@ -49,7 +49,7 @@ export default function EpisodeWorkspace(p: Props) {
     read(); window.addEventListener("hashchange", read); return () => window.removeEventListener("hashchange", read);
   }, [p.planSlot]);
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(""), 2200); return () => clearTimeout(t); } }, [toast]);
-  const setTab = (t: Tab) => { setTabState(t); history.replaceState(null, "", `#${t}`); };
+  const setTab = (t: Tab) => { setTabState(t); history.replaceState(history.state, "", `#${t}`); };
   const play = (sec: number) => { const a = audio.current; if (!a) return; a.currentTime = sec; a.play().catch(() => setToast("재생하지 못했어요")); };
   const onPlay = p.playable && p.timed ? play : undefined;
   const ed = (t: Tab) => !locked && !!editing[t];

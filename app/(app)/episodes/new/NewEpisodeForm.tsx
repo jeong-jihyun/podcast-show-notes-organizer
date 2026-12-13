@@ -31,6 +31,11 @@ export default function NewEpisodeForm({ userId, nextNumber, remaining, quota, i
   const router = useRouter();
   const [src, setSrc] = useState<Src | null>(initialType);
   const [planFiles, setPlanFiles] = useState<File[]>([]);
+  // 휴대폰 뒤로가기: 양식에서 누르면 카드 고르기로 돌아감
+  useEffect(() => {
+    const on = () => { const t = new URLSearchParams(location.search).get("type"); setSrc(t === "audio" || t === "script" || t === "plan" ? t : null); };
+    window.addEventListener("popstate", on); return () => window.removeEventListener("popstate", on);
+  }, []);
   const [planErr, setPlanErr] = useState("");
   const [title, setTitle] = useState("");
   const [number, setNumber] = useState(String(nextNumber));
@@ -149,9 +154,9 @@ export default function NewEpisodeForm({ userId, nextNumber, remaining, quota, i
             setPhase("starting");
             await startTranscribe(id);
           }
-          router.push(`/episodes/${id}`);
+          router.replace(`/episodes/${id}`);
         } catch (err) {
-          router.push(`/episodes/${id}?err=${encodeURIComponent((err as Error).message)}`);
+          router.replace(`/episodes/${id}?err=${encodeURIComponent((err as Error).message)}`);
         }
         router.refresh();
         return;
@@ -173,7 +178,7 @@ export default function NewEpisodeForm({ userId, nextNumber, remaining, quota, i
       <h2>무엇을 갖고 계세요?</h2>
       <p className="muted">갖고 있는 자료를 고르면, 그 자료로 <b>발행할 쇼노트</b>를 만들어 드려요.</p>
       {(Object.keys(TYPES) as Src[]).map((k) => (
-        <button key={k} type="button" className="type-card" onClick={() => { setSrc(k); history.replaceState(null, "", `/episodes/new?type=${k}`); }}>
+        <button key={k} type="button" className="type-card" onClick={() => { setSrc(k); history.pushState(history.state, "", `/episodes/new?type=${k}`); }}>
           <span className="type-ic"><Icon name={TYPES[k].icon} /></span>
           <span><b>{TYPES[k].title}</b><span className="muted small">{TYPES[k].desc}</span><em>{TYPES[k].result}</em></span>
           <Icon name="chev" />
@@ -190,7 +195,7 @@ export default function NewEpisodeForm({ userId, nextNumber, remaining, quota, i
       <div className="type-chosen">
         <span className="type-ic"><Icon name={TYPES[src].icon} /></span>
         <div><b>{TYPES[src].title}</b><p className="muted small">{TYPES[src].result}</p></div>
-        <button type="button" className="edit-btn" onClick={() => { setSrc(null); setServerErr([]); history.replaceState(null, "", "/episodes/new"); }}>바꾸기</button>
+        <button type="button" className="edit-btn" onClick={() => { setSrc(null); setServerErr([]); history.replaceState(history.state, "", "/episodes/new"); }}>바꾸기</button>
       </div>
 
       <div className="form-grid">
