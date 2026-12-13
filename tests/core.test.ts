@@ -122,3 +122,17 @@ describe("쇼노트와 발행", () => {
     expect(C.collectLinks([{ label: "a" }, { label: "a" }, { label: "b", mentionedSec: 3 }]).length).toBe(2);
   });
 });
+
+describe("대본 파일", () => {
+  it("srt 자막을 시각·말한 사람과 함께 읽는다", () => {
+    const srt = "1\n00:03:12,000 --> 00:03:17,500\n진행자: 첫 달 매출은 어땠어요?\n\n2\n00:03:18,000 --> 00:03:22,000\n생각보다 단골이 빨리 생겼어요\n";
+    const r = C.parseSrt(srt);
+    expect(r).toEqual([
+      { startSec: 192, speaker: "진행자", text: "첫 달 매출은 어땠어요?" },
+      { startSec: 198, speaker: undefined, text: "생각보다 단골이 빨리 생겼어요" },
+    ]);
+  });
+  it("이름 나누기", () => {
+    expect(C.splitNames("박소담, 김하늘\n ")).toEqual(["박소담", "김하늘"]);
+  });
+});

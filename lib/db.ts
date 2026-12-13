@@ -48,6 +48,12 @@ const SCHEMA = [
   `create table if not exists audit_log (
      id bigserial primary key, actor_id bigint, action text not null, target text,
      before jsonb, after jsonb, at timestamptz default now())`,
+  `alter table episodes add column if not exists script text`,
+  `alter table episodes add column if not exists script_format text`,
+  `alter table episodes add column if not exists audio_name text`,
+  `alter table episodes add column if not exists consent_guests jsonb default '[]'`,
+  `alter table episodes add column if not exists consent_at timestamptz`,
+  `create index if not exists episodes_user_idx on episodes(user_id, created_at desc)`,
 ];
 
 let ready: Promise<void> | null = null;

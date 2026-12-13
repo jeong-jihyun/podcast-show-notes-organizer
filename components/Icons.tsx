@@ -11,6 +11,11 @@ const P: Record<string, React.ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
   back: <path d="M15 18l-6-6 6-6" />,
   logout: (<><path d="M9 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h4" /><path d="M16 17l5-5-5-5M21 12H9" /></>),
+  check: <path d="M5 12l5 5 9-10" />,
+  file: (<><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" /><path d="M14 3v5h5" /></>),
+  wave: <path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4M21 12h0" />,
+  text: <path d="M5 6h14M5 11h14M5 16h9" />,
+  x: <path d="M6 6l12 12M18 6L6 18" />,
   mail: (<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>),
 };
 export function Icon({ name, size }: { name: keyof typeof P | string; size?: number }) {

@@ -297,3 +297,31 @@ export function renderPublishText(
   if (data.links.some((l) => !l.url)) missing.push("주소가 비어 있는 링크가 있어요");
   return { text, length: text.length, missing, excluded: data.lines.length - lines.length };
 }
+
+// ── 대본 파일 읽기 (srt 자막은 시각까지 살림) ─────────
+export function parseSrt(text: string) {
+  const blocks = text.replace(/\r/g, "").split(/\n\s*\n/);
+  const out: { startSec: number; speaker?: string; text: string }[] = [];
+  for (const b of blocks) {
+    const lines = b.split("\n").map((l) => l.trim()).filter(Boolean);
+    const ti = lines.findIndex((l) => /-->/.test(l));
+    if (ti < 0) continue;
+    const m = lines[ti].match(/(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})/);
+    if (!m) continue;
+    const startSec = +m[1] * 3600 + +m[2] * 60 + +m[3];
+    let body = lines.slice(ti + 1).join(" ").replace(/<[^>]+>/g, "").trim();
+    if (!body) continue;
+    let speaker: string | undefined;
+    const sp = body.match(/^([^:：]{1,20})[:：]\s*(.+)$/);
+    if (sp) { speaker = sp[1].trim(); body = sp[2].trim(); }
+    out.push({ startSec, speaker, text: body });
+  }
+  return out;
+}
+export function scriptLength(text: string) {
+  return (text ?? "").trim().length;
+}
+// 쉼표·줄바꿈으로 나눈 이름 목록
+export function splitNames(s: string) {
+  return (s ?? "").split(/[,，\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 10);
+}

@@ -1,0 +1,227 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Icon } from "@/components/Icons";
+import * as C from "@/lib/core";
+
+type Src = "audio" | "script";
+const AUDIO_ACCEPT = ".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav";
+
+function readDuration(file: File): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const a = new Audio();
+    a.preload = "metadata";
+    a.onloadedmetadata = () => { URL.revokeObjectURL(url); isFinite(a.duration) ? resolve(a.duration) : reject(new Error("len")); };
+    a.onerror = () => { URL.revokeObjectURL(url); reject(new Error("read")); };
+    a.src = url;
+  });
+}
+
+export default function NewEpisodeForm({ nextNumber, remaining, quota }: { nextNumber: number; remaining: number; quota: number }) {
+  const router = useRouter();
+  const [src, setSrc] = useState<Src>("audio");
+  const [title, setTitle] = useState("");
+  const [number, setNumber] = useState(String(nextNumber));
+  const [hosts, setHosts] = useState("");
+  const [guests, setGuests] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [audio, setAudio] = useState<{ name: string; size: number; sec: number } | null>(null);
+  const [audioErr, setAudioErr] = useState("");
+  const [script, setScript] = useState("");
+  const [scriptFmt, setScriptFmt] = useState<"paste" | "txt" | "srt">("paste");
+  const [scriptFile, setScriptFile] = useState("");
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [serverErr, setServerErr] = useState<C.FieldError[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [online, setOnline] = useState(true);
+  const pending = useRef(false);
+
+  const guestList = C.splitNames(guests);
+  const hasGuests = guestList.length > 0;
+  const minutes = audio ? C.usageMinutes(audio.sec) : 0;
+  const srtCount = useMemo(() => (scriptFmt === "srt" ? C.parseSrt(script).length : 0), [script, scriptFmt]);
+
+  // 칸별 오류 (모두 표시)
+  const errs: Record<string, string> = {};
+  if (!title.trim() || title.trim().length > C.LIMITS.titleMax) errs.title = C.MSG.title;
+  if (number.trim() && !/^\d{1,5}$/.test(number.trim())) errs.number = "회차는 숫자로 넣어 주세요";
+  if (src === "audio") {
+    if (audioErr) errs.file = audioErr;
+    else if (!audio) errs.file = "녹음 파일을 골라 주세요";
+    else if (minutes > remaining) errs.file = C.MSG.quota;
+  } else {
+    if (!C.validateScript(script).ok) errs.script = C.MSG.script;
+    else if (scriptFmt === "srt" && !srtCount) errs.script = "자막 파일에서 문장을 찾지 못했어요";
+  }
+  if (hasGuests && !consent) errs.guestConsent = C.MSG.consent;
+  for (const e of serverErr) if (!errs[e.field]) errs[e.field] = e.reason;
+  const show = (f: string) => (touched[f] || touched._submit) && errs[f];
+
+  useEffect(() => {
+    setOnline(navigator.onLine);
+    const on = () => { setOnline(true); if (pending.current) submit(); };
+    const off = () => setOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function pickAudio(f: File | undefined) {
+    setServerErr([]);
+    setTouched((t) => ({ ...t, file: true }));
+    if (!f) return;
+    const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
+    if (!C.LIMITS.formats.includes(ext)) { setAudio(null); setAudioErr(C.MSG.format); return; }
+    try {
+      const sec = await readDuration(f);
+      if (sec > C.LIMITS.audioMaxSec) { setAudio(null); setAudioErr(C.MSG.audioLong); return; }
+      setAudioErr("");
+      setAudio({ name: f.name, size: f.size, sec });
+      if (!title.trim()) setTitle(f.name.replace(/\.[^.]+$/, "").slice(0, C.LIMITS.titleMax));
+    } catch {
+      setAudio(null);
+      setAudioErr("녹음 길이를 읽지 못했어요. 다른 파일로 올려 주세요");
+    }
+  }
+
+  async function pickScript(f: File | undefined) {
+    setServerErr([]);
+    setTouched((t) => ({ ...t, script: true }));
+    if (!f) return;
+    const ext = f.name.split(".").pop()?.toLowerCase();
+    if (ext !== "txt" && ext !== "srt") { setScript(""); setScriptFile(""); return; }
+    const text = await f.text();
+    setScript(text);
+    setScriptFmt(ext);
+    setScriptFile(f.name);
+  }
+
+  async function submit() {
+    setTouched((t) => ({ ...t, _submit: true }));
+    if (Object.keys(errs).filter((k) => !serverErr.some((e) => e.field === k)).length) return;
+    if (!navigator.onLine) { pending.current = true; setOnline(false); return; }
+    pending.current = false;
+    setSaving(true);
+    setServerErr([]);
+    try {
+      const r = await fetch("/api/episodes", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title, number: number.trim() ? Number(number) : null,
+          hosts: C.splitNames(hosts), guests: guestList, guestConsent: consent, source: src,
+          audio: src === "audio" && audio ? { fileName: audio.name, durationSec: audio.sec } : undefined,
+          script: src === "script" ? { text: script, format: scriptFmt } : undefined,
+        }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { router.push(`/episodes/${j.data.id}?new=1`); router.refresh(); return; }
+      setServerErr(j?.error?.fields?.length ? j.error.fields : [{ field: "_form", reason: j?.error?.message ?? "저장하지 못했어요" }]);
+    } catch {
+      pending.current = true;
+      setOnline(false);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const blocking = Object.keys(errs).length > 0;
+
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+      {!online && <div className="banner" role="status">인터넷 연결이 끊겼어요. 입력한 내용은 그대로 두고, 연결되면 저장할게요</div>}
+
+      <div className="seg" role="tablist" aria-label="올릴 자료">
+        <button type="button" role="tab" aria-selected={src === "audio"} className={src === "audio" ? "on" : ""} onClick={() => { setSrc("audio"); setServerErr([]); }}><Icon name="mic" />녹음 파일</button>
+        <button type="button" role="tab" aria-selected={src === "script"} className={src === "script" ? "on" : ""} onClick={() => { setSrc("script"); setServerErr([]); }}><Icon name="text" />대본</button>
+      </div>
+
+      <div className="form-grid">
+        <div>
+          <label className="f" htmlFor="title">에피소드 제목</label>
+          <input id="title" className={`input ${show("title") ? "err" : ""}`} value={title} maxLength={C.LIMITS.titleMax}
+            onChange={(e) => setTitle(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, title: true }))} placeholder="예: 작은 가게의 첫 1년" />
+          {show("title") && <p className="ferr">{errs.title}</p>}
+        </div>
+        <div>
+          <label className="f" htmlFor="number">회차</label>
+          <input id="number" className={`input ${show("number") ? "err" : ""}`} inputMode="numeric" value={number}
+            onChange={(e) => setNumber(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => setTouched((t) => ({ ...t, number: true }))} />
+          {show("number") && <p className="ferr">{errs.number}</p>}
+        </div>
+      </div>
+
+      <div className="form-grid two">
+        <div>
+          <label className="f" htmlFor="hosts">진행자</label>
+          <input id="hosts" className="input" value={hosts} onChange={(e) => setHosts(e.target.value)} placeholder="쉼표로 여러 명 (예: 지현, 하늘)" />
+        </div>
+        <div>
+          <label className="f" htmlFor="guests">게스트 <span className="muted small">(없으면 비워 두세요)</span></label>
+          <input id="guests" className="input" value={guests} onChange={(e) => { setGuests(e.target.value); setConsent(false); }} placeholder="쉼표로 여러 명" />
+        </div>
+      </div>
+
+      {src === "audio" ? (
+        <>
+          <label className="f">녹음 파일 <span className="muted small">(mp3·m4a·wav, 3시간까지)</span></label>
+          <label className={`drop ${show("file") ? "err" : ""}`}>
+            <input type="file" accept={AUDIO_ACCEPT} onChange={(e) => pickAudio(e.target.files?.[0])} />
+            <Icon name="wave" size={28} />
+            <p style={{ margin: "6px 0 0", fontWeight: 700 }}>{audio ? "다른 파일로 바꾸기" : "눌러서 녹음 파일 고르기"}</p>
+            <p className="muted small" style={{ margin: "2px 0 0" }}>녹음 파일은 글로 옮긴 뒤 서버에서 지워져요</p>
+          </label>
+          {audio && (
+            <div className="file">
+              <Icon name="mic" />
+              <span className="ellipsis" style={{ flex: 1 }}>{audio.name}</span>
+              <span className="mono">{C.formatTime(audio.sec)}</span>
+            </div>
+          )}
+          {show("file") && <p className="ferr">{errs.file}</p>}
+          {audio && (
+            <div className={`calc ${minutes > remaining ? "bad" : ""}`}>
+              <p>이 녹음은 <b>{minutes}분</b> 사용해요 (분 단위 올림)</p>
+              <div className="nums"><span>{remaining}분</span><span aria-hidden>→</span><span className="after">{Math.max(0, remaining - minutes)}분</span></div>
+              <p>{minutes > remaining ? `이번 달 남은 분량이 ${minutes - remaining}분 부족해요` : `이번 달 ${quota}분 중 남는 분량`}</p>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <label className="f" htmlFor="script">대본 <span className="muted small">(100~200,000자, 처리 분량은 차감되지 않아요)</span></label>
+          <label className="drop" style={{ padding: 14 }}>
+            <input type="file" accept=".txt,.srt,text/plain" onChange={(e) => pickScript(e.target.files?.[0])} />
+            <p style={{ margin: 0, fontWeight: 700 }}><Icon name="file" /> txt·srt 파일 불러오기</p>
+            <p className="muted small" style={{ margin: "2px 0 0" }}>srt 자막은 시각과 말한 사람까지 그대로 살려요</p>
+          </label>
+          {scriptFile && <div className="file"><Icon name="file" /><span className="ellipsis" style={{ flex: 1 }}>{scriptFile}</span>{scriptFmt === "srt" && <span className="mono">{srtCount}구간</span>}</div>}
+          <textarea id="script" className={`input ${show("script") ? "err" : ""}`} style={{ marginTop: 8 }} value={script}
+            onChange={(e) => { setScript(e.target.value); if (scriptFile) { setScriptFile(""); setScriptFmt("paste"); } }}
+            onBlur={() => setTouched((t) => ({ ...t, script: true }))} placeholder="대본을 붙여넣어 주세요" />
+          <p className="muted small" style={{ margin: "4px 0 0", textAlign: "right" }}>{C.scriptLength(script).toLocaleString()}자</p>
+          {show("script") && <p className="ferr">{errs.script}</p>}
+        </>
+      )}
+
+      {hasGuests && (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <span><b>{guestList.join(", ")}</b> 님이 녹음을 글로 옮기고 요약하는 데 동의했어요</span>
+          </label>
+          <p className="muted small" style={{ margin: "4px 0 0 32px" }}>동의한 게스트 이름과 날짜가 이 회차에 기록돼요</p>
+          {show("guestConsent") && <p className="ferr" style={{ marginLeft: 32 }}>{errs.guestConsent}</p>}
+        </>
+      )}
+
+      {serverErr.some((e) => e.field === "_form") && <p className="ferr" role="alert">{serverErr.find((e) => e.field === "_form")!.reason}</p>}
+      <button className="btn" type="submit" disabled={saving || (touched._submit && blocking)}>
+        {saving ? "저장하는 중…" : src === "audio" ? "녹음 올리기" : "대본으로 만들기"}
+      </button>
+      {touched._submit && blocking && <p className="muted small" style={{ textAlign: "center" }}>빨간 칸을 확인해 주세요</p>}
+    </form>
+  );
+}

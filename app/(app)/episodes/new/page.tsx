@@ -1,9 +1,15 @@
+import { getUser, getUsage } from "@/lib/auth";
+import { nextNumber } from "@/lib/episodes";
 import { PageTitle } from "@/components/Shell";
-export default function NewEpisode() {
+import NewEpisodeForm from "./NewEpisodeForm";
+
+export default async function NewEpisode() {
+  const user = (await getUser())!;
+  const [usage, n] = await Promise.all([getUsage(user), nextNumber(user.id)]);
   return (
-    <>
-      <PageTitle title="새 에피소드" back="/" />
-      <div className="info">녹음 올리기 화면은 2단계에서 열려요. (제목·회차·게스트·녹음 파일 또는 대본·게스트 동의)</div>
-    </>
+    <div style={{ maxWidth: 760 }}>
+      <PageTitle title="새 에피소드" back="/" right={<span className="muted small">남은 분량 {usage.remaining}분</span>} />
+      <NewEpisodeForm nextNumber={n} remaining={usage.remaining} quota={usage.quota} />
+    </div>
   );
 }
