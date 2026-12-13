@@ -1,19 +1,21 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Icon } from "./Icons";
+import { SamplePicker } from "./SamplePicker";
 
-export function AddSampleButton({ label = "샘플 에피소드 넣기" }: { label?: string }) {
+// 에피소드 '샘플 불러오기': 고른 샘플 회차를 내 목록에 넣고 바로 열기
+export function AddSampleButton({ label = "샘플 불러오기", done = [] }: { label?: string; done?: string[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (
-    <button className="btn sec" disabled={busy} onClick={async () => {
-      setBusy(true);
-      const r = await fetch("/api/episodes/sample", { method: "POST" });
-      const j = await r.json().catch(() => ({}));
-      setBusy(false);
-      if (r.ok) { router.push(`/episodes/${j.data.id}`); router.refresh(); }
-    }}><Icon name="bubble" />{busy ? "넣는 중…" : label}</button>
+    <SamplePicker label={label} done={done} busy={busy} hint="샘플 회차를 내 목록에 넣어요. 처리 분량은 쓰지 않아요."
+      onPick={async (kind) => {
+        setBusy(true);
+        const r = await fetch("/api/episodes/sample", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind }) });
+        const j = await r.json().catch(() => ({}));
+        setBusy(false);
+        if (r.ok) { router.push(`/episodes/${j.data.id}`); router.refresh(); }
+      }} />
   );
 }
 
@@ -24,7 +26,7 @@ export function DeleteSampleButton({ id }: { id: number }) {
   return (
     <div className="card" style={{ marginTop: 10 }}>
       <p style={{ margin: 0, fontWeight: 700 }}>샘플 에피소드를 지울까요?</p>
-      <p className="muted small" style={{ margin: "4px 0 0" }}>옮긴 글·요약·챕터·링크가 함께 지워져요. 필요하면 다시 넣을 수 있어요.</p>
+      <p className="muted small" style={{ margin: "4px 0 0" }}>필요하면 &lsquo;샘플 불러오기&rsquo;로 다시 넣을 수 있어요.</p>
       <div className="grid2" style={{ marginTop: 6 }}>
         <button className="btn sec" onClick={() => setAsk(false)}>그대로 두기</button>
         <button className="btn" onClick={async () => {

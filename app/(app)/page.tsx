@@ -34,7 +34,7 @@ export default async function Home() {
             <div><span>2</span><p><b>기다리기</b>AI가 글로 옮기고 쇼노트 초안까지 만들어요. 다른 일을 해도 돼요</p></div>
             <div><span>3</span><p><b>확인하고 복사</b>근거 시각을 눌러 들어 보고 확인한 뒤, 플랫폼별 텍스트를 복사해요</p></div>
           </div>
-          {!eps.some((e) => e.is_sample) && <AddSampleButton label="샘플로 먼저 보기 (분량 안 씀)" />}
+          <AddSampleButton label="샘플 불러오기 (분량 안 씀)" done={eps.filter((e) => e.is_sample).map((e) => e.sample_kind ?? "interview")} />
         </section>
       )}
       {recent.length === 0 ? null : (

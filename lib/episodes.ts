@@ -22,6 +22,7 @@ export type EpisodeRow = {
   minutes_used: number;
   copied: boolean;
   is_sample: boolean;
+  sample_kind: string | null;
   transcript_done: boolean;
   created_at: string;
   updated_at: string;
@@ -34,7 +35,7 @@ export type EpisodeRow = {
 
 const COLS = `e.id, e.user_id, (select email from users o where o.id = e.user_id) as owner_email, e.number, e.title, e.hosts, e.guests, e.duration_sec, e.status, e.source, e.audio_name,
   e.script_format, coalesce(length(e.script),0)::int as script_len, e.guest_consent, e.consent_guests, e.consent_at,
-  e.minutes_used, e.copied, coalesce(e.is_sample,false) as is_sample, coalesce(e.transcript_done,false) as transcript_done, e.created_at, e.updated_at,
+  e.minutes_used, e.copied, coalesce(e.is_sample,false) as is_sample, e.sample_kind, coalesce(e.transcript_done,false) as transcript_done, e.created_at, e.updated_at,
   (select count(*)::int from segments s where s.episode_id = e.id) as segments,
   (select count(*)::int from note_lines n where n.episode_id = e.id) as lines,
   (select count(*)::int from note_lines n where n.episode_id = e.id and n.confirmed and n.evidence_sec is not null) as confirmed,
