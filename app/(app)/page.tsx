@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { getUser, getUsage } from "@/lib/auth";
-import { sql } from "@/lib/db";
+import { sql, hasDb } from "@/lib/db";
 import { Empty } from "@/components/Shell";
 import { Icon } from "@/components/Icons";
 
 export default async function Home() {
   const user = (await getUser())!;
   const usage = await getUsage(user);
-  const counts = (await sql`select
+  const counts = !hasDb ? [] : (await sql`select
       count(*) filter (where status in ('transcribing'))::int as working,
       count(*) filter (where status in ('drafted','reviewing'))::int as waiting
     from episodes where user_id = ${user.id}`) as { working: number; waiting: number }[];

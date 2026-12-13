@@ -9,7 +9,11 @@ export const newToken = () => randomBytes(32).toString("base64url");
 
 export type User = { id: number; email: string; name: string; plan: PlanId };
 
+// 로컬 화면 점검 전용(DB 없고 개발 모드일 때만). 배포 환경에서는 절대 동작하지 않음.
+const PREVIEW = !hasDb && process.env.DEV_PREVIEW === "1" && process.env.NODE_ENV !== "production";
+
 export async function getUser(): Promise<User | null> {
+  if (PREVIEW) return { id: 0, email: "preview@shownote.local", name: "", plan: "free" };
   if (!hasDb) return null;
   const c = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!c) return null;
@@ -22,6 +26,7 @@ export async function getUser(): Promise<User | null> {
 
 export async function getUsage(user: User) {
   const month = monthKey();
+  if (PREVIEW) return { month, used: 0, quota: PLANS[user.plan].minutes, remaining: PLANS[user.plan].minutes };
   const rows = (await sql`select minutes_used, extra_minutes from usage where user_id = ${user.id} and month = ${month}`) as {
     minutes_used: number; extra_minutes: number;
   }[];
