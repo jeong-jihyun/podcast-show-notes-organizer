@@ -4,6 +4,7 @@ import { listEpisodes, EpisodeRow } from "@/lib/episodes";
 import { PageTitle, Empty } from "@/components/Shell";
 import { EpisodeCard } from "@/components/Episode";
 import { Icon } from "@/components/Icons";
+import { AddSampleButton } from "@/components/SampleButtons";
 
 const FILTERS: { key: string; label: string; test: (e: EpisodeRow) => boolean }[] = [
   { key: "all", label: "전체", test: () => true },
@@ -32,13 +33,15 @@ export default async function Episodes({ searchParams }: { searchParams: Promise
       )}
       {all.length === 0 ? (
         <Empty icon="episodes" title="녹음을 올리면 쇼노트 초안을 만들어 드려요" sub="회차별 처리 상태가 여기에 보여요">
-          <Link href="/episodes/new" className="btn inline" style={{ marginTop: 14 }}><Icon name="mic" />녹음 올리기</Link>
+          <Link href="/episodes/new" className="btn" style={{ marginTop: 14 }}><Icon name="mic" />녹음 올리기</Link>
+          <AddSampleButton />
         </Empty>
       ) : list.length === 0 ? (
         <Empty icon="episodes" title={`'${cur.label}' 에피소드가 없어요`} />
       ) : (
         <div className="ep-grid">{list.map((e) => <EpisodeCard key={e.id} e={e} />)}</div>
       )}
+      {all.length > 0 && !all.some((e) => e.is_sample) && <div style={{ maxWidth: 360, margin: "8px auto 0" }}><AddSampleButton label="샘플 에피소드로 과정 둘러보기" /></div>}
     </>
   );
 }

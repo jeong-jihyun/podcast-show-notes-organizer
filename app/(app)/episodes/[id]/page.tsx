@@ -1,15 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getEpisode, stepIndex } from "@/lib/episodes";
-import { formatTime, usageMinutes } from "@/lib/core";
+import { getEpisode, getEpisodeParts, stepIndex } from "@/lib/episodes";
+import { formatTime, formatDuration, usageMinutes, buildChapters, validateChapters, renderPublishText, PLATFORM_LABEL, DEFAULT_TEMPLATE, Platform } from "@/lib/core";
 import { PageTitle } from "@/components/Shell";
 import { StatusChip } from "@/components/Episode";
 import { Icon } from "@/components/Icons";
+import { DeleteSampleButton } from "@/components/SampleButtons";
 
 function kdate(iso: string) {
   const k = new Date(new Date(iso).getTime() + 9 * 3600e3);
   return `${k.getUTCFullYear()}.${k.getUTCMonth() + 1}.${k.getUTCDate()} ${String(k.getUTCHours()).padStart(2, "0")}:${String(k.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+function StageNote({ stage }: { stage: number }) {
+  return <p className="stage-note">이 화면은 {stage}단계에서 고치고 확인할 수 있게 열려요</p>;
 }
 
 export default async function EpisodeDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string }> }) {
@@ -18,21 +23,40 @@ export default async function EpisodeDetail({ params, searchParams }: { params: 
   const { new: isNew } = await searchParams;
   const e = await getEpisode(user.id, Number(id));
   if (!e) notFound();
+  const parts = await getEpisodeParts(e.id);
   const audio = e.source === "audio";
   const cur = stepIndex(e.status);
+  const noEv = parts.notes.filter((n) => n.evidence_sec == null).length;
   const steps = [
     { t: audio ? "녹음 올림" : "대본 넣음", d: audio ? `${e.audio_name} · ${e.duration_sec ? formatTime(e.duration_sec) : ""}` : `${e.script_len.toLocaleString()}자${e.script_format === "srt" ? ` · 자막 ${e.segments}구간` : ""}` },
-    { t: audio ? "글로 옮기기 · 말한 사람 구분" : "대본 정리 · 말한 사람 구분", d: e.segments && !audio ? "자막 시각 그대로 사용" : "3단계에서 연결돼요" },
-    { t: "요약·챕터·링크 초안", d: e.lines ? `요약 ${e.lines}문장` : "4~5단계에서 연결돼요" },
-    { t: "진행자 확인", d: e.lines ? `${e.confirmed}/${e.lines}문장 확인` : "근거 시각을 보고 문장을 확인해요" },
+    { t: audio ? "글로 옮기기 · 말한 사람 구분" : "대본 정리 · 말한 사람 구분", d: e.segments ? `${e.segments}구간 · 말한 사람 ${parts.speakers}명` : "3단계에서 연결돼요" },
+    { t: "요약·챕터·링크 초안", d: e.lines ? `요약 ${e.lines}문장 · 챕터 ${e.chapters}개 · 링크 ${e.links}개` : "4~5단계에서 연결돼요" },
+    { t: "진행자 확인", d: e.lines ? `${e.confirmed}/${e.lines}문장 확인${noEv ? ` · 근거 없음 ${noEv}` : ""}` : "근거 시각을 보고 문장을 확인해요" },
     { t: "확인 완료", d: "확인한 문장만 발행용에 들어가요" },
     { t: "발행용 복사", d: e.copied ? "복사함" : "도구가 대신 발행하지 않아요" },
   ];
   const minutes = audio && e.duration_sec ? usageMinutes(e.duration_sec) : 0;
+  const dur = e.duration_sec ?? 0;
+  const built = buildChapters(parts.chapters.map((c) => ({ startSec: c.start_sec, title: c.title })), dur).chapters;
+  const chk = validateChapters(built);
+  const pub = e.lines
+    ? (["podcast", "youtube", "blog"] as Platform[]).map((p) => ({
+        p,
+        ...renderPublishText(p, {
+          title: e.title, number: e.number,
+          lines: parts.notes.map((n, i) => ({ id: `n${i}`, text: n.text, evidenceSec: n.evidence_sec, confirmed: n.confirmed })),
+          chapters: built,
+          links: parts.links.map((l, i) => ({ id: `l${i}`, label: l.label, url: l.url ?? "", sponsored: l.sponsored, reachable: l.reachable, mentionedSec: l.mentioned_sec })),
+        }, DEFAULT_TEMPLATE),
+      }))
+    : [];
+
   return (
     <>
       <PageTitle title={`${e.number != null ? `EP.${e.number} ` : ""}${e.title}`} back="/episodes" right={<StatusChip status={e.status} />} />
       {isNew && <div className="info" role="status">에피소드를 저장했어요. {audio ? "글 옮기기는 3단계에서 연결되면 바로 시작돼요." : "초안 만들기는 4단계에서 연결돼요."}</div>}
+      {e.is_sample && <div className="info" role="status">샘플 에피소드예요. 처리 분량은 차감되지 않아요. 아래 순서대로 녹음이 쇼노트가 되는 과정을 볼 수 있고, 단계가 완성될 때마다 고치고 확인하는 화면이 열려요.</div>}
+
       <div className="detail-grid">
         <div className="card">
           <h3 style={{ marginTop: 0 }}>처리 단계</h3>
@@ -56,13 +80,93 @@ export default async function EpisodeDetail({ params, searchParams }: { params: 
             <dd>{e.guests.length ? (e.guest_consent && e.consent_at ? `${e.consent_guests.join(", ")} · ${kdate(e.consent_at)}` : "기록 없음") : "해당 없음"}</dd>
             <dt>자료</dt><dd>{audio ? "녹음 파일" : e.script_format === "srt" ? "대본(srt 자막)" : e.script_format === "txt" ? "대본(txt)" : "대본(붙여넣기)"}</dd>
             <dt>길이</dt><dd>{e.duration_sec ? formatTime(e.duration_sec) : "-"}</dd>
-            <dt>처리 분량</dt><dd>{audio ? (e.minutes_used ? `${e.minutes_used}분 사용` : `${minutes}분 예정 (글 옮기기 시작 때 차감)`) : "차감 없음 (대본)"}</dd>
-            <dt>말한 사람</dt><dd>{e.segments ? "구분됨" : "글 옮긴 뒤 표시"}</dd>
+            <dt>처리 분량</dt><dd>{e.is_sample ? `${minutes}분 (샘플이라 차감 없음)` : audio ? (e.minutes_used ? `${e.minutes_used}분 사용` : `${minutes}분 예정 (글 옮기기 시작 때 차감)`) : "차감 없음 (대본)"}</dd>
             <dt>만든 날</dt><dd>{kdate(e.created_at)}</dd>
           </dl>
         </div>
       </div>
+
+      {parts.segments.length > 0 && (
+        <section className="card">
+          <div className="row between"><h3 style={{ margin: 0 }}>① 옮긴 글</h3><span className="muted small">{e.segments}구간 · {parts.speakers}명</span></div>
+          <div className="seg-list">
+            {parts.segments.map((s, i) => (
+              <div key={i} className="seg-row"><span className="mono">{formatTime(s.start_sec)}</span><b>{s.speaker}</b><span>{s.text}</span></div>
+            ))}
+          </div>
+          {e.segments > parts.segments.length && <p className="muted small" style={{ margin: "6px 0 0" }}>… 외 {e.segments - parts.segments.length}구간</p>}
+          <StageNote stage={3} />
+        </section>
+      )}
+
+      {parts.notes.length > 0 && (
+        <section className="card">
+          <div className="row between"><h3 style={{ margin: 0 }}>② 쇼노트 초안</h3><span className="muted small">{e.confirmed}/{e.lines} 확인</span></div>
+          <div className="seg-list">
+            {parts.notes.map((n, i) => {
+              const tone = n.evidence_sec == null ? "high" : n.confirmed ? "ok" : "low";
+              const label = n.evidence_sec == null ? "근거 없음" : n.confirmed ? "확인" : "미확인";
+              return (
+                <div key={i} className="note-row">
+                  <span className={`sev ${tone}`}>{label}</span>
+                  <div><span className="mono">{n.evidence_sec == null ? "-" : formatTime(n.evidence_sec)}</span>
+                    <p className={n.evidence_sec == null ? "noev" : n.confirmed ? "" : "unconfirmed"}>{n.text}</p></div>
+                </div>
+              );
+            })}
+          </div>
+          {noEv > 0 && <p className="ferr">근거 구간을 찾지 못한 문장은 발행용에 들어가지 않아요</p>}
+          <StageNote stage={4} />
+        </section>
+      )}
+
+      {built.length > 0 && (
+        <section className="card">
+          <div className="row between"><h3 style={{ margin: 0 }}>③ 챕터</h3><span className={`sev ${chk.ok ? "ok" : "mid"}`}>{chk.ok ? "유튜브 형식 맞음" : "형식 확인 필요"}</span></div>
+          <div className="seg-list">
+            {built.map((c, i) => (
+              <div key={i} className="ch-row"><span className="mono">{formatTime(c.startSec)}</span><span className="ellipsis">{c.title}</span><span className="muted small">{formatDuration(c.lengthSec)}</span></div>
+            ))}
+          </div>
+          <StageNote stage={5} />
+        </section>
+      )}
+
+      {parts.links.length > 0 && (
+        <section className="card">
+          <div className="row between"><h3 style={{ margin: 0 }}>④ 언급된 링크</h3><span className="muted small">{parts.links.length}개</span></div>
+          <div className="seg-list">
+            {parts.links.map((l, i) => {
+              const [tone, label] = !l.url ? ["mid", "주소 없음"] : l.sponsored ? ["low", "협찬"] : l.reachable ? ["ok", "열림"] : ["mid", "안 열림"];
+              return (
+                <div key={i} className="note-row">
+                  <span className={`sev ${tone}`}>{label}</span>
+                  <div><span className="mono">{l.mentioned_sec == null ? "-" : formatTime(l.mentioned_sec)}</span>
+                    <p>{l.label}</p><p className="muted small ellipsis">{l.url || "진행자가 주소를 넣어야 해요"}</p></div>
+                </div>
+              );
+            })}
+          </div>
+          <StageNote stage={5} />
+        </section>
+      )}
+
+      {pub.length > 0 && (
+        <section className="card">
+          <h3 style={{ marginTop: 0 }}>⑤ 발행용 텍스트 미리 보기</h3>
+          {pub.map((x) => (
+            <details key={x.p} className="pub">
+              <summary><b>{PLATFORM_LABEL[x.p]}</b><span className="muted small">{x.length.toLocaleString()}자 · 제외 {x.excluded}문장</span></summary>
+              {x.missing.length > 0 && <p className="ferr">{x.missing.join(" · ")}</p>}
+              <pre>{x.text}</pre>
+            </details>
+          ))}
+          <StageNote stage={6} />
+        </section>
+      )}
+
       <Link href="/episodes" className="btn sec">에피소드 목록</Link>
+      {e.is_sample && <DeleteSampleButton id={e.id} />}
     </>
   );
 }

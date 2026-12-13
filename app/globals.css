@@ -192,3 +192,23 @@ textarea.input { min-height: 160px; resize: vertical; line-height: 1.6; }
 .detail-grid .card { margin: 0; }
 @media (min-width: 900px) { .detail-grid { grid-template-columns: 1fr 1fr; align-items: start; } }
 .counts > a { display: block; color: inherit; }
+
+/* 자세히: 과정 미리 보기 */
+section.card { margin-top: 12px; }
+.seg-list { display: grid; gap: 10px; margin-top: 12px; }
+.seg-row { display: grid; grid-template-columns: 56px 64px 1fr; gap: 8px; font-size: 15px; align-items: baseline; }
+.seg-row b { font-size: 14px; color: var(--dark); }
+.seg-row .mono { color: var(--primary); }
+.note-row { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: start; }
+.note-row .mono { color: var(--primary); font-size: 12px; }
+.note-row p { margin: 2px 0 0; font-size: 15px; line-height: 1.5; }
+.note-row p.unconfirmed { text-decoration: underline; text-decoration-color: #B9A8F0; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.stage-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted); }
+details.pub { border: 1px solid var(--line); border-radius: 12px; margin-top: 8px; background: #fff; }
+details.pub summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px; cursor: pointer; min-height: 48px; list-style: none; }
+details.pub summary::-webkit-details-marker { display: none; }
+details.pub pre { margin: 0; padding: 12px 14px; border-top: 1px solid var(--line); white-space: pre-wrap; word-break: keep-all; font: 14px/1.6 inherit; font-family: inherit; background: #FBFBFF; border-radius: 0 0 12px 12px; }
+@media (max-width: 359px) { .seg-row { grid-template-columns: 48px 1fr; } .seg-row b { grid-column: 2; } .seg-row span:last-child { grid-column: 1 / -1; } }
+.ch-row { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; font-size: 15px; align-items: baseline; }
+.ch-row .mono { color: var(--primary); }
+.note-row p.noev { text-decoration: line-through; color: var(--muted); }

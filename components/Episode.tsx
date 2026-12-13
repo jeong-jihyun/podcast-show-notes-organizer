@@ -29,7 +29,7 @@ export function EpisodeCard({ e }: { e: EpisodeRow }) {
   return (
     <Link href={`/episodes/${e.id}`} className="card ep-card">
       <div className="row between">
-        <StatusChip status={e.status} />
+        <span className="row" style={{ gap: 6 }}><StatusChip status={e.status} />{e.is_sample && <span className="sev ok">샘플</span>}</span>
         <span className="dday">{ago(e.created_at)}</span>
       </div>
       <h3 className="ellipsis">{e.number != null && <span className="epno">EP.{e.number}</span>}{e.title}</h3>

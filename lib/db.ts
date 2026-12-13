@@ -67,6 +67,7 @@ const SCHEMA = [
   `alter table episodes add column if not exists audio_name text`,
   `alter table episodes add column if not exists consent_guests jsonb default '[]'`,
   `alter table episodes add column if not exists consent_at timestamptz`,
+  `alter table episodes add column if not exists is_sample boolean default false`,
   `create index if not exists episodes_user_idx on episodes(user_id, created_at desc)`,
 ];
 

@@ -4,6 +4,7 @@ import { listEpisodes } from "@/lib/episodes";
 import { Empty } from "@/components/Shell";
 import { EpisodeCard } from "@/components/Episode";
 import { Icon } from "@/components/Icons";
+import { AddSampleButton } from "@/components/SampleButtons";
 
 export default async function Home() {
   const user = await requireUser();
@@ -26,7 +27,7 @@ export default async function Home() {
         </div>
       </div>
       {recent.length === 0 ? (
-        <Empty icon="mic" title="녹음을 올리면 쇼노트 초안을 만들어 드려요" sub="제목·게스트·녹음 파일(또는 대본)만 넣으면 돼요" />
+        <Empty icon="mic" title="녹음을 올리면 쇼노트 초안을 만들어 드려요" sub="먼저 샘플 에피소드로 만드는 과정을 둘러볼 수도 있어요"><AddSampleButton /></Empty>
       ) : (
         <>
           <div className="row between" style={{ margin: "20px 0 10px" }}>
