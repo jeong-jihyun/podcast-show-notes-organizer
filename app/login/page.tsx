@@ -15,6 +15,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <div style={{ marginBottom: 18 }}><Logo size={30} /></div>
         <h1 className="auth-h">녹음이나 대본을 넣으면<br />발행할 쇼노트가 나와요</h1>
         <LoginForm error={error} google={oauthReady("google")} kakao={oauthReady("kakao")} naver={oauthReady("naver")} />
+        <p className="legal-links"><a href="/terms">서비스 약관</a>·<a href="/privacy">개인정보처리방침</a></p>
       </div>
     </div>
   );
