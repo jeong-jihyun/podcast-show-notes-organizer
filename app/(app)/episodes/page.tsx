@@ -13,9 +13,9 @@ const FILTERS: { key: string; label: string; test: (e: EpisodeRow) => boolean }[
   { key: "done", label: "완료", test: (e) => e.status === "confirmed" || e.status === "copied" },
 ];
 
-export default async function Episodes({ searchParams }: { searchParams: Promise<{ f?: string; deleted?: string }> }) {
+export default async function Episodes({ searchParams }: { searchParams: Promise<{ f?: string; deleted?: string; sample?: string }> }) {
   const user = await requireUser();
-  const { f = "all", deleted } = await searchParams;
+  const { f = "all", deleted, sample } = await searchParams;
   const all = await listEpisodes(user.id);
   const cur = FILTERS.find((x) => x.key === f) ?? FILTERS[0];
   const list = all.filter(cur.test);
@@ -41,7 +41,7 @@ export default async function Episodes({ searchParams }: { searchParams: Promise
       ) : (
         <div className="ep-grid">{list.map((e) => <EpisodeCard key={e.id} e={e} />)}</div>
       )}
-      <div style={{ maxWidth: 420, margin: "12px auto 0" }}><AddSampleButton done={all.filter((e) => e.is_sample).map((e) => e.sample_kind ?? "interview")} /></div>
+      <div style={{ maxWidth: 420, margin: "12px auto 0" }}><AddSampleButton open={sample === "1"} done={all.filter((e) => e.is_sample).map((e) => e.sample_kind ?? "interview")} /></div>
     </>
   );
 }

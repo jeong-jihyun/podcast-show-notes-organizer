@@ -9,7 +9,7 @@ import type { ChapterRow, LinkRow } from "@/lib/episodes";
 type Ch = { time: string; title: string };
 type Lk = { label: string; url: string; sponsored: boolean; mentioned_sec: number | null; reachable: boolean | null };
 
-export default function ChaptersLinks({ id, timed, duration, initialChapters, initialLinks, expert = true, embedded = false, only }: { id: number; timed: boolean; duration: number; initialChapters: ChapterRow[]; initialLinks: LinkRow[]; expert?: boolean; embedded?: boolean; only?: "chapters" | "links" }) {
+export default function ChaptersLinks({ id, timed, duration, initialChapters, initialLinks, expert = true, embedded = false, only, readOnly = false }: { readOnly?: boolean; id: number; timed: boolean; duration: number; initialChapters: ChapterRow[]; initialLinks: LinkRow[]; expert?: boolean; embedded?: boolean; only?: "chapters" | "links" }) {
   const router = useRouter();
   const toTime = (s: number) => (timed ? formatTime(s) : String(s));
   const [chs, setChs] = useState<Ch[]>(initialChapters.map((c) => ({ time: toTime(c.start_sec), title: c.title })));
@@ -28,7 +28,7 @@ export default function ChaptersLinks({ id, timed, duration, initialChapters, in
   const check = built ? validateChapters(built.chapters) : null;
   const spot = built ? validateSpotify(built.chapters) : null;
   const [editC, setEditC] = useState(false);
-  const editing = expert || editC;
+  const editing = !readOnly && (expert || editC);
   const lenOf = (i: number) => {
     if (!built || timeErr[i]) return null;
     const c = built.chapters.find((b) => b.title === parsed[i].title && (b.startSec === parsed[i].sec || (built.fixedFirst && b.startSec === 0)));
@@ -103,7 +103,7 @@ export default function ChaptersLinks({ id, timed, duration, initialChapters, in
           );
         })}
         {timed && check && spot && (!check.ok || !spot.ok) && valid.length > 0 && <div className="issues">{[...check.issues, ...spot.issues].join(" · ")}</div>}
-        {!editing && <button className="btn sec" onClick={() => setEditC(true)}>챕터 고치기</button>}
+        {!editing && !readOnly && !expert && null}
         {editing && <div className="grid2" style={{ marginTop: 6 }}>
           <button className="btn sec" onClick={() => { setChs([...chs, { time: timed ? formatTime(Math.min(duration, (parsed.at(-1)?.sec ?? 0) + 60)) : String((parsed.at(-1)?.sec ?? 0) + 1), title: "" }]); setDirtyC(true); }}><Icon name="plus" />챕터 넣기</button>
           <button className="btn" disabled={busy === "c" || !dirtyC} onClick={saveChapters}>{busy === "c" ? "저장하는 중…" : dirtyC ? "챕터 저장" : "저장됨"}</button>
@@ -113,7 +113,8 @@ export default function ChaptersLinks({ id, timed, duration, initialChapters, in
       {only !== "chapters" && <section className={embedded ? "" : "card"}>
         {!embedded && <div className="row between"><h3 style={{ margin: 0 }}>언급된 링크</h3><span className="muted small">{lks.length}개</span></div>}
         <p className="muted small" style={{ margin: "4px 0 0" }}>AI는 언급만 찾고 주소는 만들지 않아요. 주소는 직접 넣어 주세요. 협찬이면 발행용에 [광고]가 붙어요.</p>
-        {lks.map((l, i) => {
+        {readOnly && (lks.length ? <ul className="ro-links">{lks.map((l, i) => <li key={i}>{l.sponsored && <span className="tag-warn">광고</span>}<b>{l.label}</b>{l.url ? <span className="muted small">{l.url}</span> : <span className="muted small">주소 없음</span>}</li>)}</ul> : <p className="muted small">언급된 링크가 없어요</p>)}
+        {!readOnly && lks.map((l, i) => {
           const urlBad = l.url && !validateUrl(l.url);
           const [tone, st] = !l.url ? ["mid", "주소 없음"] : urlBad ? ["high", "형식 오류"] : l.reachable === true ? ["ok", "열림"] : l.reachable === false ? ["high", "안 열림"] : ["low", "확인 전"];
           return (
@@ -131,12 +132,12 @@ export default function ChaptersLinks({ id, timed, duration, initialChapters, in
             </div>
           );
         })}
-        {lks.length === 0 && <p className="muted small">녹음에서 언급된 링크가 없어요</p>}
-        <div className={expert ? "grid2" : ""} style={{ marginTop: 6 }}>
+        {!readOnly && lks.length === 0 && <p className="muted small">녹음에서 언급된 링크가 없어요</p>}
+        {!readOnly && <><div className={expert ? "grid2" : ""} style={{ marginTop: 6 }}>
           {expert && <button className="btn sec" onClick={() => { setLks([...lks, { label: "", url: "", sponsored: false, mentioned_sec: null, reachable: null }]); setDirtyL(true); }}><Icon name="plus" />링크 넣기</button>}
           <button className="btn" disabled={busy === "l" || !dirtyL} onClick={() => saveLinks()}>{busy === "l" ? "저장하는 중…" : dirtyL ? "링크 저장" : "저장됨"}</button>
         </div>
-        {lks.some((l) => l.url) && <button className="btn sec" disabled={busy === "k"} onClick={checkAll}>{busy === "k" ? "확인하는 중…" : "링크가 열리는지 확인"}</button>}
+        {lks.some((l) => l.url) && <button className="btn sec" disabled={busy === "k"} onClick={checkAll}>{busy === "k" ? "확인하는 중…" : "링크가 열리는지 확인"}</button>}</>}
       </section>}
       {!embedded && <Link href={`/episodes/${id}/publish`} className="btn">다음: 발행용 텍스트</Link>}
       {(dirtyC || dirtyL) && <p className="muted small" style={{ textAlign: "center" }}>저장하지 않은 변경이 있어요</p>}

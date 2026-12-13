@@ -4,10 +4,10 @@ import { Icon } from "./Icons";
 import { SAMPLE_LIST } from "@/lib/sample";
 
 // 공통 '샘플 불러오기' 버튼 + 고르는 칸
-export function SamplePicker({ onPick, label = "샘플 불러오기", hint, done = [], busy = false }: {
-  onPick: (kind: string) => void; label?: string; hint?: string; done?: string[]; busy?: boolean;
+export function SamplePicker({ onPick, label = "샘플 불러오기", hint, done = [], busy = false, defaultOpen = false }: {
+  defaultOpen?: boolean; onPick: (kind: string) => void; label?: string; hint?: string; done?: string[]; busy?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="sample-pick">
       <button type="button" className="btn sec" disabled={busy} onClick={() => setOpen(!open)} aria-expanded={open}>

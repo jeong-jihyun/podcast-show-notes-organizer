@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import { SamplePicker } from "./SamplePicker";
 
 // 에피소드 '샘플 불러오기': 고른 샘플 회차를 내 목록에 넣고 바로 열기
-export function AddSampleButton({ label = "샘플 불러오기", done = [] }: { label?: string; done?: string[] }) {
+export function AddSampleButton({ label = "샘플 둘러보기", done = [], open = false }: { label?: string; done?: string[]; open?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (
-    <SamplePicker label={label} done={done} busy={busy} hint="샘플 회차를 내 목록에 넣어요. 처리 분량은 쓰지 않아요."
+    <SamplePicker label={label} done={done} busy={busy} defaultOpen={open} hint="다 만들어진 예시 회차를 내 목록에 넣어요. 둘러보기 전용이라 고칠 수는 없고, 분량도 쓰지 않아요."
       onPick={async (kind) => {
         setBusy(true);
         const r = await fetch("/api/episodes/sample", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind }) });

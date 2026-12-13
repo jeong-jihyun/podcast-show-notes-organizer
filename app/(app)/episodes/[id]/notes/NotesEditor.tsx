@@ -108,9 +108,9 @@ export default function NotesEditor({ id, sample, timed, playable, draftState, d
               <textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)}
                 onBlur={async () => { setEditing(null); if (draft.trim() && draft.trim() !== l.text) await op({ op: "edit", lineId: l.id, text: draft }, "고쳤어요. 다시 확인해 주세요"); }} />
             ) : (
-              <p className="text" role="button" tabIndex={0} onClick={() => { setEditing(l.id); setDraft(l.text); }}>{l.text}</p>
+              sample ? <p className="text">{l.text}</p> : <p className="text" role="button" tabIndex={0} onClick={() => { setEditing(l.id); setDraft(l.text); }}>{l.text}</p>
             )}
-            <div className="acts">
+            {!sample && <div className="acts">
               {l.evidence_sec != null && (l.confirmed
                 ? <button className="done" onClick={() => op({ op: "confirm", lineId: l.id, confirmed: false })}><Icon name="check" size={14} /> 확인함 · 취소</button>
                 : <button className="yes" onClick={() => op({ op: "confirm", lineId: l.id, confirmed: true })}>확인</button>)}
@@ -119,11 +119,11 @@ export default function NotesEditor({ id, sample, timed, playable, draftState, d
                 {segments.map((s, i) => <option key={i} value={s.start_sec}>{label(s.start_sec)} {s.speaker}: {s.text.slice(0, 24)}</option>)}
               </select>}
               {(expert || l.evidence_sec == null) && <button onClick={() => op({ op: "delete", lineId: l.id }, "문장을 뺐어요")}>빼기</button>}
-            </div>
+            </div>}
           </div>
         );
       })}
-      {lines.length > 0 && expert && (
+      {lines.length > 0 && expert && !sample && (
         <div className="card">
           <b>문장 직접 넣기</b>
           <div className="mini-row">
@@ -132,7 +132,7 @@ export default function NotesEditor({ id, sample, timed, playable, draftState, d
           </div>
         </div>
       )}
-      {left > 0 && <button className="btn sec" onClick={() => op({ op: "confirmAll" }, `근거가 있는 ${left}문장을 모두 확인했어요`)}>근거 있는 문장 모두 확인 ({left})</button>}
+      {left > 0 && !sample && <button className="btn sec" onClick={() => op({ op: "confirmAll" }, `근거가 있는 ${left}문장을 모두 확인했어요`)}>근거 있는 문장 모두 확인 ({left})</button>}
       {lines.length > 0 && !embedded && <Link href={`/episodes/${id}/chapters`} className="btn">다음: 챕터·링크</Link>}
       {!sample && (expert || !lines.length) && (askRegen ? (
         <div className="card" style={{ marginTop: 10 }}>

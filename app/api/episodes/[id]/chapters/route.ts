@@ -8,6 +8,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const id = Number((await params).id);
   const o = await owned(id);
   if (o instanceof NextResponse) return o;
+  if (o.ep.is_sample) return fail(409, "SAMPLE", "샘플은 둘러보기 전용이라 고칠 수 없어요. 내 에피소드에서 해 보세요");
   const b = (await req.json().catch(() => ({}))) as { chapters?: { startSec: number; title: string }[] };
   const list = (b.chapters ?? []).slice(0, 50);
   if (list.some((c) => !Number.isFinite(c.startSec) || c.startSec < 0 || !c.title?.trim() || c.title.length > 60))

@@ -15,6 +15,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const id = Number((await params).id);
   const o = await owned(id);
   if (o instanceof NextResponse) return o;
+  if (o.ep.is_sample) return fail(409, "SAMPLE", "샘플은 둘러보기 전용이라 고칠 수 없어요. 내 에피소드에서 해 보세요");
   const b = (await req.json().catch(() => ({}))) as Op;
   const line = async (lid: number) => ((await sql`select * from note_lines where id = ${lid} and episode_id = ${id}`) as Record<string, unknown>[])[0];
   if (b.op === "confirm") {

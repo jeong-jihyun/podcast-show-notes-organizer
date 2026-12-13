@@ -2,8 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { renderPublishText, PLATFORM_LABEL, Platform, type Template } from "@/lib/core";
-import { SamplePicker } from "@/components/SamplePicker";
-import { sampleByKind, buildSample } from "@/lib/sample";
+import { sampleByKind, buildSample, SAMPLE_LIST } from "@/lib/sample";
 
 const NAME = { summary: "요약", chapters: "챕터", links: "언급된 링크" } as const;
 
@@ -39,11 +38,6 @@ export default function TemplateForm({ initial }: { initial: Template }) {
   }
   return (
     <>
-      <div className="card sample-box">
-        <b>샘플 서식으로 시작하기</b>
-        <p className="muted small" style={{ margin: "2px 0 8px" }}>프로그램 유형에 맞는 서식을 불러와 고쳐 쓰세요. 저장해야 적용돼요.</p>
-        <SamplePicker hint="머리말·꼬리말·해시태그·순서·말투를 채워요." onPick={(k) => { const d = sampleByKind(k); setT(d.template); setTags(d.template.hashtags.map((h) => `#${h}`).join(" ")); setPk(k); setToast("샘플 서식을 불러왔어요. 저장하면 적용돼요"); }} />
-      </div>
       <div className="card">
         <label className="f" htmlFor="header" style={{ marginTop: 0 }}>머리말 <span className="muted small">(모든 설명 맨 위)</span></label>
         <textarea id="header" className="input" style={{ minHeight: 80 }} maxLength={1000} value={t.header} onChange={(e) => setT({ ...t, header: e.target.value })} placeholder="예: 작은 가게 이야기 · 매주 목요일 새 에피소드" />
@@ -71,7 +65,10 @@ export default function TemplateForm({ initial }: { initial: Template }) {
       </div>
       <section className="card">
         <b>미리 보기</b>
-        <p className="muted small" style={{ margin: "2px 0 8px" }}>&lsquo;{def.title}&rsquo; 샘플 회차에 지금 서식을 넣은 모습이에요.</p>
+        <p className="muted small" style={{ margin: "2px 0 8px" }}>예시 회차에 지금 서식을 넣은 모습이에요. 고치면 바로 바뀌어요.</p>
+        <select className="input" aria-label="미리 볼 예시" value={pk} onChange={(e) => setPk(e.target.value)} style={{ marginBottom: 8 }}>
+          {SAMPLE_LIST.map((x) => <option key={x.kind} value={x.kind}>예시: {x.label}</option>)}
+        </select>
         <div className="seg3">{(["podcast", "youtube", "blog"] as Platform[]).map((x) => <button key={x} type="button" className={plat === x ? "on" : ""} onClick={() => setPlat(x)}>{PLATFORM_LABEL[x]}</button>)}</div>
         <pre className="pub-box">{preview.text}</pre>
       </section>

@@ -11,6 +11,7 @@ import { Icon } from "@/components/Icons";
 import { DeleteSampleButton } from "@/components/SampleButtons";
 import { DeleteEpisodeButton } from "@/components/DeleteEpisode";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { PLANS, WATERMARK } from "@/lib/plans";
 import { PlanPanel } from "@/components/PlanPanel";
 import { DownloadPanel } from "@/components/DownloadPanel";
 import type { Plan } from "@/lib/gemini";
@@ -52,35 +53,48 @@ export default async function EpisodeDetail({ params, searchParams }: { params: 
     { t: "확인 완료", d: "확인한 문장만 발행용에 들어가요" },
     { t: "발행용 복사", d: e.copied ? "복사함" : "-" },
   ];
+  const plan = PLANS[user.plan];
+  const tplView = plan.watermark && !e.is_sample ? { ...tpl, footer: [tpl.footer, WATERMARK].filter(Boolean).join("\n\n") } : tpl;
   const minutes = audio && e.duration_sec ? usageMinutes(e.duration_sec) : 0;
 
   return (
     <>
       <PageTitle title={`${e.number != null ? `EP.${e.number} ` : ""}${e.title}`} back="/episodes" right={<StatusChip status={e.status} />} />
       {!isOwner && <div className="info">{e.owner_email} 님의 프로그램이에요. 공동 진행자로 함께 고칠 수 있어요.</div>}
-      {e.is_sample && <div className="info">샘플 에피소드예요. 처리 분량은 쓰지 않아요. 마음껏 눌러 보세요.</div>}
       {isNew && <div className="info" role="status">에피소드를 저장했어요.</div>}
       {err && <div className="info" role="alert" style={{ background: "var(--high-bg)", color: "var(--high)" }}>{err}</div>}
 
-      {isOwner && !e.is_sample && audio && (e.status === "input" || (planDraft && e.status !== "transcribing")) && !job.has_audio && <AttachAudio userId={user.id} id={e.id} remaining={usage.remaining} />}
-      {(isOwner && !e.is_sample) || job.plan_json ? (
-        <PlanPanel id={e.id} userId={user.id} canEdit={isOwner && !e.is_sample} state={job.plan_state} error={job.plan_error} plan={job.plan_json}
-          files={(job.plan_files ?? []).map((x) => x.name)} planDraft={planDraft} hasRecording={job.has_audio || (audio && tDone && !planDraft)} />
-      ) : null}
-      {isOwner && !e.is_sample && !audio && e.script_format !== "srt" && e.status === "input" && <StartScript id={e.id} />}
-      {!e.is_sample && (e.status === "failed" || transcribing) && <TranscribeProgress id={e.id} initial={job} />}
-      {drafting && (
-        <div className="card progress-card"><AutoRefresh /><b>옮긴 글로 쇼노트 초안을 만드는 중이에요</b><div className="bar"><i className="indet" style={{ width: "60%" }} /></div>
-          <p className="muted small" style={{ margin: 0 }}>보통 1분 안에 끝나요.</p></div>
-      )}
-
-      {(e.lines > 0 || (tDone && e.segments > 0 && !drafting)) && (
-        <EpisodeWorkspace id={e.id} sample={e.is_sample} timed={timed} playable={f.playable} expiresAt={f.expiresAt} draftState={f.draftState} draftError={f.draftError}
-          transcriptDone={tDone} notes={f.notes} segments={f.segments} chapters={f.chapters} links={f.links} template={tpl}
-          title={e.title} number={e.number} duration={e.duration_sec ?? 0} copied={e.copied} hosts={e.hosts} guests={e.guests} />
-      )}
-      {(e.lines > 0 || job.plan_json || e.segments > 0) && <DownloadPanel id={e.id} has={{ notes: e.lines > 0, plan: !!job.plan_json, transcript: e.segments > 0 && !planDraft }} />}
-      {drafting && e.segments > 0 && <Link href={`/episodes/${e.id}/transcript`} className="btn sec">기다리는 동안 옮긴 글 보기</Link>}
+      {(() => {
+        const attach = isOwner && !e.is_sample && audio && (e.status === "input" || (planDraft && e.status !== "transcribing")) && !job.has_audio
+          ? <AttachAudio userId={user.id} id={e.id} remaining={usage.remaining} /> : null;
+        const planPanel = (isOwner && !e.is_sample) || job.plan_json ? (
+          <PlanPanel id={e.id} userId={user.id} canEdit={isOwner && !e.is_sample} state={job.plan_state} error={job.plan_error} plan={job.plan_json}
+            files={(job.plan_files ?? []).map((x) => x.name)} planDraft={planDraft} hasRecording={job.has_audio || (audio && tDone && !planDraft)} />
+        ) : null;
+        const showWs = e.lines > 0 || (tDone && e.segments > 0 && !drafting);
+        const isPlanEp = !!job.plan_json || !!job.plan_state;
+        return (
+          <>
+                        {!showWs && !isPlanEp && attach}
+            {!showWs && isPlanEp && planPanel}
+            {isOwner && !e.is_sample && !audio && e.script_format !== "srt" && e.status === "input" && <StartScript id={e.id} />}
+            {!e.is_sample && (e.status === "failed" || transcribing) && <TranscribeProgress id={e.id} initial={job} />}
+            {drafting && (
+              <div className="card progress-card"><AutoRefresh /><b>쇼노트 초안을 만드는 중이에요</b><div className="bar"><i className="indet" style={{ width: "60%" }} /></div>
+                <p className="muted small" style={{ margin: 0 }}>보통 1분 안에 끝나요. 끝나면 이 화면이 저절로 바뀌어요.</p></div>
+            )}
+            {showWs && (
+              <EpisodeWorkspace id={e.id} sample={e.is_sample} timed={timed} playable={f.playable} expiresAt={f.expiresAt} draftState={f.draftState} draftError={f.draftError}
+                transcriptDone={tDone} notes={f.notes} segments={f.segments} chapters={f.chapters} links={f.links} template={tplView}
+                title={e.title} number={e.number} duration={e.duration_sec ?? 0} copied={e.copied} hosts={e.hosts} guests={e.guests}
+                planDraft={planDraft} watermark={plan.watermark && !e.is_sample}
+                planSlot={isPlanEp ? <PlanPanel embedded id={e.id} userId={user.id} canEdit={isOwner && !e.is_sample} state={job.plan_state} error={job.plan_error} plan={job.plan_json} files={(job.plan_files ?? []).map((x) => x.name)} planDraft={planDraft} hasRecording={job.has_audio || (audio && tDone && !planDraft)} /> : undefined}
+                downloadSlot={<DownloadPanel id={e.id} pro={plan.fullExport} has={{ notes: e.lines > 0, plan: !!job.plan_json, transcript: e.segments > 0 && !planDraft }} />} />
+            )}
+            {showWs && attach && <div style={{ marginTop: 12 }}>{attach}</div>}
+          </>
+        );
+      })()}
 
       <details className="card meta-box" open={!e.segments && !e.lines}>
         <summary>회차 정보 · 처리 기록</summary>

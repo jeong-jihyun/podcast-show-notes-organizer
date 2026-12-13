@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db";
-import { owned } from "@/lib/owned";
+import { owned, fail } from "@/lib/owned";
 import { checkLinks, validateUrl } from "@/lib/core";
 
 export const maxDuration = 60;
@@ -23,6 +23,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const id = Number((await params).id);
   const o = await owned(id);
   if (o instanceof NextResponse) return o;
+  if (o.ep.is_sample) return fail(409, "SAMPLE", "샘플은 둘러보기 전용이라 고칠 수 없어요. 내 에피소드에서 해 보세요");
   const rows = (await sql`select id, url from links where episode_id = ${id} and url <> ''`) as { id: number; url: string }[];
   const res = await Promise.all(rows.map(async (r) => ({ id: String(r.id), status: await status(r.url) })));
   const reach = checkLinks(res);

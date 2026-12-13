@@ -10,6 +10,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const id = Number((await params).id);
   const o = await owned(id);
   if (o instanceof NextResponse) return o;
+  if (o.ep.is_sample) return fail(409, "SAMPLE", "샘플은 둘러보기 전용이라 고칠 수 없어요. 내 에피소드에서 해 보세요");
   const b = (await req.json().catch(() => ({}))) as { links?: L[] };
   const list = (b.links ?? []).slice(0, 50).map((l) => ({ ...l, label: (l.label ?? "").trim(), url: (l.url ?? "").trim() }));
   const fields = list.flatMap((l, i) => [

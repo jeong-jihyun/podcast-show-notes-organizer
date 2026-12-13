@@ -48,18 +48,7 @@ export function PlanFilePicker({ files, setFiles, err, setErr }: { files: File[]
         <p style={{ margin: "6px 0 0", fontWeight: 700 }}>{files.length ? "파일 더 고르기" : "눌러서 파일 고르기 (여러 개 가능)"}</p>
         <p className="muted small" style={{ margin: "2px 0 0" }}>워드·한글(hwpx)·PDF·엑셀·스토리보드 이미지·텍스트 · 파일당 30MB</p>
       </button>
-      <p className="muted small" style={{ margin: "8px 0 0" }}>
-        처음이라면 샘플로 해 보세요:{" "}
-        {[["sample-storyboard.docx", "워드 스토리보드"], ["sample-storyboard.xlsx", "엑셀 스토리보드"]].map(([f, l], i) => (
-          <span key={f}>{i > 0 && " · "}<button type="button" className="text-link" onClick={async () => {
-            const r = await fetch(`/samples/${f}`); const blob = await r.blob();
-            const file = new File([blob], `샘플-${l.replace(" ", "-")}.${f.split(".").pop()}`, { type: blob.type });
-            if (files.some((x) => x.name === file.name)) return;
-            setErr(""); setFiles([...files, file]);
-          }}>{l} 넣기</button></span>
-        ))}
-        {" "}(<a className="text-link" href="/samples/sample-storyboard.docx" download>내려받아 보기</a>)
-      </p>
+      <p className="muted small" style={{ margin: "8px 0 0" }}>어떤 파일을 올리면 되는지 궁금하면 <a className="text-link" href="/samples/sample-storyboard.docx" download>샘플 스토리보드</a>를 내려받아 보세요.</p>
       {files.length > 0 && (
         <ul className="plan-files">
           {files.map((f, i) => <li key={i}><span>{f.name}</span><button type="button" aria-label={`${f.name} 빼기`} onClick={() => setFiles(files.filter((_, j) => j !== i))}><Icon name="x" /></button></li>)}
@@ -70,9 +59,9 @@ export function PlanFilePicker({ files, setFiles, err, setErr }: { files: File[]
   );
 }
 
-type Props = { id: number; userId: number; canEdit: boolean; state: string | null; error: string | null; plan: Plan | null; files: string[]; planDraft: boolean; hasRecording: boolean };
+type Props = { embedded?: boolean; id: number; userId: number; canEdit: boolean; state: string | null; error: string | null; plan: Plan | null; files: string[]; planDraft: boolean; hasRecording: boolean };
 
-export function PlanPanel({ id, userId, canEdit, state, error, plan, files: oldFiles, planDraft, hasRecording }: Props) {
+export function PlanPanel({ embedded = false, id, userId, canEdit, state, error, plan, files: oldFiles, planDraft, hasRecording }: Props) {
   const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
   const [err, setErr] = useState("");
@@ -124,8 +113,8 @@ export function PlanPanel({ id, userId, canEdit, state, error, plan, files: oldF
   }
 
   return (
-    <section className="card ws" id="plan">
-      <div className="ws-h"><h3>녹음 전 대본·스토리보드 정리</h3></div>
+    <section className={embedded ? "" : "card ws"} id="plan">
+      {!embedded && <div className="ws-h"><h3>녹음 전 대본·스토리보드 정리</h3></div>}
       <p className="muted small" style={{ marginTop: 0 }}>올린 파일: {oldFiles.join(", ") || "-"}</p>
       {planDraft && <div className="info">아래 쇼노트는 <b>녹음 전 대본으로 만든 초안</b>이에요. 녹음 파일을 올리면 실제 녹음 내용으로 다시 만들어요.</div>}
       {state === "failed" && <div className="info" role="alert" style={{ background: "var(--high-bg)", color: "var(--high)" }}>{error ?? "다시 정리하지 못했어요"} (아래는 지난번 결과예요)</div>}

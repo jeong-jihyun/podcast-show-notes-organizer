@@ -12,7 +12,7 @@ async function patch(id: number, body: object) {
   return j.data as { count: number };
 }
 
-export default function TranscriptEditor({ id, timed, playable, expiresAt, hosts, guests, initial, onPlay, hasDraft = false, expert = true }: {
+export default function TranscriptEditor({ id, timed, playable, expiresAt, hosts, guests, initial, onPlay, hasDraft = false, expert = true, readOnly = false }: { readOnly?: boolean;
   id: number; timed: boolean; playable: boolean; expiresAt: string | null; hosts: string[]; guests: string[]; initial: Seg[];
   onPlay?: (sec: number) => void; hasDraft?: boolean; expert?: boolean;
 }) {
@@ -113,7 +113,7 @@ export default function TranscriptEditor({ id, timed, playable, expiresAt, hosts
           <p className="muted small" style={{ margin: "4px 0 0" }}>쇼노트 초안에도 새 이름을 쓰려면 초안을 다시 만들어 주세요. (확인 표시는 처음부터 다시 해야 해요)</p>
           <button className="btn sec" onClick={async () => { const r = await fetch(`/api/episodes/${id}/draft`, { method: "POST" }); setRenamed(false); setToast(r.ok ? "초안을 다시 만들고 있어요" : "다시 만들지 못했어요"); if (r.ok) setTimeout(() => location.reload(), 800); }}>초안 다시 만들기</button></div>
       )}
-      {expert && <div className="tools">
+      {expert && !readOnly && <div className="tools">
         <div className="card">
           <b>말한 사람 이름 바꾸기</b>
           <p className="muted small" style={{ margin: "2px 0 0" }}>AI가 붙인 이름이 틀리면 한 번에 바꿔요</p>
@@ -150,10 +150,10 @@ export default function TranscriptEditor({ id, timed, playable, expiresAt, hosts
                 {timed && playable && <Icon name="play" size={14} />}{label(s)}
               </button>
               <div>
-                <select className="who" value={s.speaker} onChange={(e) => setSpeaker(s, e.target.value)} aria-label="말한 사람">
+                {readOnly ? <b className="who-ro">{s.speaker}</b> : <select className="who" value={s.speaker} onChange={(e) => setSpeaker(s, e.target.value)} aria-label="말한 사람">
                   {people.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
-                {editing === s.id ? (
+                </select>}
+                {readOnly ? <p className="txt">{s.text}</p> : editing === s.id ? (
                   <textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => saveText(s)}
                     onKeyDown={(e) => { if (e.key === "Escape") setEditing(null); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveText(s); }} />
                 ) : (

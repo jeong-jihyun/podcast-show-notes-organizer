@@ -15,8 +15,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const user = await getUser();
   if (!user) return fail(401, "UNAUTHORIZED", "다시 로그인해 주세요");
   const id = Number((await params).id);
-  const own = (await sql.query(`select id from episodes where id = $2 and ${ACCESS("user_id", "$1")}`, [user.id, id])) as unknown[];
+  const own = (await sql.query(`select id, is_sample from episodes where id = $2 and ${ACCESS("user_id", "$1")}`, [user.id, id])) as { is_sample: boolean }[];
   if (!own.length) return fail(404, "NOT_FOUND", "에피소드를 찾지 못했어요");
+  if (own[0]?.is_sample) return fail(409, "SAMPLE", "샘플은 둘러보기 전용이라 고칠 수 없어요");
   const b = (await req.json().catch(() => ({}))) as Op;
   if (b.op === "edit") {
     const text = b.text?.trim(), speaker = b.speaker?.trim();

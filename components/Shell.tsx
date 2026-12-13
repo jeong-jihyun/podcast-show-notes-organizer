@@ -6,7 +6,7 @@ import { Icon } from "./Icons";
 export const TABS = [
   { href: "/", key: "home", label: "홈" },
   { href: "/episodes", key: "episodes", label: "에피소드" },
-  { href: "/episodes/new", key: "plus", label: "새 녹음", plus: true },
+  { href: "/episodes/new", key: "plus", label: "새로 만들기", plus: true },
   { href: "/template", key: "template", label: "서식" },
   { href: "/my", key: "my", label: "내 정보" },
 ];

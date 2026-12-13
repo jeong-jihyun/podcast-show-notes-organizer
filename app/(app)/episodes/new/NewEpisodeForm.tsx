@@ -1,14 +1,13 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icons";
 import * as C from "@/lib/core";
 import { uploadAndStart, startTranscribe } from "@/components/transcribeClient";
-import { SamplePicker } from "@/components/SamplePicker";
-import { sampleByKind, sampleSrt } from "@/lib/sample";
 import { PlanFilePicker, uploadPlanFiles } from "@/components/PlanPanel";
 
-type Src = "audio" | "script" | "plan";
+export type Src = "audio" | "script" | "plan";
 const AUDIO_ACCEPT = ".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav";
 
 function readDuration(file: File): Promise<number> {
@@ -22,9 +21,15 @@ function readDuration(file: File): Promise<number> {
   });
 }
 
-export default function NewEpisodeForm({ userId, nextNumber, remaining, quota }: { userId: number; nextNumber: number; remaining: number; quota: number }) {
+const TYPES: Record<Src, { icon: "mic" | "text" | "file"; title: string; desc: string; result: string }> = {
+  audio: { icon: "mic", title: "녹음 파일", desc: "mp3·m4a·wav 같은 녹음", result: "→ 글로 옮겨서 쇼노트로 (처리 분량 사용)" },
+  script: { icon: "text", title: "대본(글)", desc: "다 쓴 대본이나 자막(srt)", result: "→ 바로 쇼노트로 (분량 안 씀)" },
+  plan: { icon: "file", title: "녹음 전 기획 문서", desc: "워드·한글·PDF·엑셀·스토리보드 이미지", result: "→ 장면표·진행 대본·빠진 부분 점검 (분량 안 씀)" },
+};
+
+export default function NewEpisodeForm({ userId, nextNumber, remaining, quota, initialType = null }: { userId: number; nextNumber: number; remaining: number; quota: number; initialType?: Src | null }) {
   const router = useRouter();
-  const [src, setSrc] = useState<Src>("audio");
+  const [src, setSrc] = useState<Src | null>(initialType);
   const [planFiles, setPlanFiles] = useState<File[]>([]);
   const [planErr, setPlanErr] = useState("");
   const [title, setTitle] = useState("");
@@ -163,25 +168,29 @@ export default function NewEpisodeForm({ userId, nextNumber, remaining, quota }:
 
   const blocking = Object.keys(errs).length > 0;
 
+  if (!src) return (
+    <div className="type-pick">
+      <h2>무엇을 갖고 계세요?</h2>
+      <p className="muted">갖고 있는 자료를 고르면, 그 자료로 <b>발행할 쇼노트</b>를 만들어 드려요.</p>
+      {(Object.keys(TYPES) as Src[]).map((k) => (
+        <button key={k} type="button" className="type-card" onClick={() => { setSrc(k); history.replaceState(null, "", `/episodes/new?type=${k}`); }}>
+          <span className="type-ic"><Icon name={TYPES[k].icon} /></span>
+          <span><b>{TYPES[k].title}</b><span className="muted small">{TYPES[k].desc}</span><em>{TYPES[k].result}</em></span>
+          <Icon name="chev" />
+        </button>
+      ))}
+      <p className="muted small" style={{ textAlign: "center", marginTop: 14 }}>어떻게 나오는지 먼저 보고 싶다면 <Link href="/episodes?sample=1" className="text-link">샘플 둘러보기</Link></p>
+    </div>
+  );
+
   return (
     <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
       {!online && <div className="banner" role="status">인터넷 연결이 끊겼어요. 입력한 내용은 그대로 두고, 연결되면 저장할게요</div>}
 
-      <div className="card sample-box">
-        <b>처음이라면 샘플로 만들어 보세요</b>
-        <p className="muted small" style={{ margin: "2px 0 8px" }}>샘플 대본을 불러와 그대로 만들면 실제 AI가 쇼노트 초안을 만들어요. 대본이라 처리 분량은 쓰지 않아요.</p>
-        <SamplePicker hint="입력 칸을 샘플로 채워요. 고쳐서 써도 돼요." onPick={(k) => {
-          const d = sampleByKind(k);
-          setSrc("script"); setTitle(d.title.replace(" (샘플)", "")); setHosts(d.hosts.join(", ")); setGuests(d.guests.join(", "));
-          setConsent(d.guests.length > 0); setScript(sampleSrt(d)); setScriptFmt("srt"); setScriptFile(`샘플-${d.label}.srt`);
-          setServerErr([]); setTouched({});
-        }} />
-      </div>
-
-      <div className="seg" role="tablist" aria-label="올릴 자료">
-        <button type="button" role="tab" aria-selected={src === "audio"} className={src === "audio" ? "on" : ""} onClick={() => { setSrc("audio"); setServerErr([]); }}><Icon name="mic" />녹음 파일</button>
-        <button type="button" role="tab" aria-selected={src === "script"} className={src === "script" ? "on" : ""} onClick={() => { setSrc("script"); setServerErr([]); }}><Icon name="text" />대본</button>
-        <button type="button" role="tab" aria-selected={src === "plan"} className={src === "plan" ? "on" : ""} onClick={() => { setSrc("plan"); setServerErr([]); }}><Icon name="file" />대본·스토리보드</button>
+      <div className="type-chosen">
+        <span className="type-ic"><Icon name={TYPES[src].icon} /></span>
+        <div><b>{TYPES[src].title}</b><p className="muted small">{TYPES[src].result}</p></div>
+        <button type="button" className="edit-btn" onClick={() => { setSrc(null); setServerErr([]); history.replaceState(null, "", "/episodes/new"); }}>바꾸기</button>
       </div>
 
       <div className="form-grid">

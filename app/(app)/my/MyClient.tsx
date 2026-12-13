@@ -1,4 +1,5 @@
 "use client";
+import { PLAN_ROWS } from "@/lib/plans";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -25,14 +26,18 @@ export default function MyClient({ plan, plans, members, shared }: { plan: strin
   };
   return (
     <>
-      <section className="card">
+      <section className="card" id="plans">
         <h3 style={{ marginTop: 0 }}>요금제 <span className="sev low" style={{ marginLeft: 6 }}>모의</span></h3>
-        <p className="muted small" style={{ margin: "0 0 10px" }}>지금은 시험용이라 실제로 결제되지 않아요.</p>
+        <p className="muted small" style={{ margin: "0 0 10px" }}>무료로도 쇼노트를 끝까지 만들 수 있어요. 프로는 더 많이, 더 편하게 쓰는 요금제예요. (지금은 시험용이라 실제로 결제되지 않아요)</p>
+        <table className="plan-table">
+          <thead><tr><th></th><th className={plan === "free" ? "on" : ""}>무료</th><th className={plan === "pro" ? "on" : ""}>프로<br /><small>월 19,000원</small></th></tr></thead>
+          <tbody>{PLAN_ROWS.map((r) => <tr key={r.label}><th>{r.label}</th><td className={plan === "free" ? "on" : ""}>{r.free}</td><td className={plan === "pro" ? "on" : ""}>{r.pro}</td></tr>)}</tbody>
+        </table>
         <div className="grid2">
           {plans.map((p) => (
             <button key={p.id} className={`plan ${p.id === plan ? "on" : ""}`} onClick={() => p.id !== plan && setPick(p.id)}>
               <b>{p.name}</b><span className="price">월 {p.price ? `${p.price.toLocaleString()}원` : "0원"}</span>
-              <span>처리 {p.minutes}분 · 공동 진행자 {p.members ? `${p.members}명` : "없음"}</span>
+              <span>{p.id === "pro" ? "녹음 300분 · 워드·PDF·엑셀 · 문구 없음" : "녹음 60분 · 기본 기능"}</span>
               {p.id === plan && <em>지금 쓰는 요금제</em>}
             </button>
           ))}

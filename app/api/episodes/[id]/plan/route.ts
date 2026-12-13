@@ -4,6 +4,7 @@ import { owned, fail } from "@/lib/owned";
 import { runPlan, type PlanFile } from "@/lib/plan";
 import { planFileError, PLAN_LIMIT } from "@/lib/planfiles";
 import { geminiReady } from "@/lib/gemini";
+import { PLANS, monthStartIso } from "@/lib/plans";
 
 export const maxDuration = 300;
 
@@ -31,6 +32,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     await sql`update episodes set plan_files = ${JSON.stringify(files)} where id = ${id}`;
   }
   if (!files.length) return fail(400, "VALIDATION_FAILED", "파일을 먼저 올려 주세요");
+  const limit = PLANS[o.user.plan].planPerMonth;
+  const used = Number(((await sql`select count(*)::int as n from audit_log where actor_id = ${o.user.id} and action = 'plan.start' and at >= ${monthStartIso()}`) as { n: number }[])[0].n);
+  if (used >= limit) return fail(402, "PRO_ONLY", `무료 요금제는 기획 문서 정리를 한 달에 ${limit}번까지 할 수 있어요. 프로에서는 제한 없이 쓸 수 있어요`);
   await sql`update episodes set plan_state = 'queued', plan_error = null where id = ${id}`;
   await audit(o.user.id, "plan.start", `episode:${id}`, null, { files: files.map((f) => f.name) });
   after(() => runPlan(id));
