@@ -94,3 +94,27 @@ export async function getEpisodeParts(episodeId: number) {
     links: lks as { label: string; url: string; sponsored: boolean; reachable: boolean | null; mentioned_sec: number | null }[],
   };
 }
+
+export type NoteRow = { id: number; text: string; evidence_sec: number | null; confirmed: boolean };
+export type ChapterRow = { start_sec: number; title: string };
+export type LinkRow = { id: number; mentioned_sec: number | null; label: string; url: string; sponsored: boolean; reachable: boolean | null };
+
+export async function getFull(episodeId: number) {
+  const [notes, chs, lks, segs, au] = await Promise.all([
+    sql`select id, text, evidence_sec, confirmed from note_lines where episode_id = ${episodeId} order by idx`,
+    sql`select start_sec, title from chapters where episode_id = ${episodeId} order by idx`,
+    sql`select id, mentioned_sec, label, url, sponsored, reachable from links where episode_id = ${episodeId} order by idx`,
+    sql`select start_sec, speaker, text from segments where episode_id = ${episodeId} order by idx`,
+    sql`select (audio_pathname is not null and audio_expires_at > now()) as playable, draft_state, draft_error from episodes where id = ${episodeId}`,
+  ]);
+  const a = (au as { playable: boolean; draft_state: string | null; draft_error: string | null }[])[0];
+  return {
+    notes: (notes as NoteRow[]).map((n) => ({ ...n, id: Number(n.id) })),
+    chapters: chs as ChapterRow[],
+    links: (lks as LinkRow[]).map((l) => ({ ...l, id: Number(l.id) })),
+    segments: segs as { start_sec: number; speaker: string; text: string }[],
+    playable: !!a?.playable,
+    draftState: a?.draft_state ?? null,
+    draftError: a?.draft_error ?? null,
+  };
+}

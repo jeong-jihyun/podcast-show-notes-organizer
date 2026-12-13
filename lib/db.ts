@@ -83,6 +83,8 @@ const SCHEMA = [
   `alter table episodes add column if not exists transcript_done boolean default false`,
   `alter table episodes add column if not exists job_error text`,
   `alter table episodes add column if not exists job_updated_at timestamptz`,
+  `alter table episodes add column if not exists draft_state text`,
+  `alter table episodes add column if not exists draft_error text`,
   `create index if not exists episodes_user_idx on episodes(user_id, created_at desc)`,
 ];
 

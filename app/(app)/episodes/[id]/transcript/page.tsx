@@ -4,6 +4,7 @@ import { sql } from "@/lib/db";
 import { getEpisode } from "@/lib/episodes";
 import { PageTitle } from "@/components/Shell";
 import TranscriptEditor from "./TranscriptEditor";
+import { StepNav } from "@/components/StepNav";
 
 export default async function TranscriptPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -17,6 +18,7 @@ export default async function TranscriptPage({ params }: { params: Promise<{ id:
     <>
       <PageTitle title="옮긴 글" back={`/episodes/${id}`} right={<span className="muted small">{segs.length}구간</span>} />
       <p className="muted small ellipsis" style={{ margin: "-8px 0 12px" }}>{e.number != null ? `EP.${e.number} ` : ""}{e.title}</p>
+      <StepNav id={id} cur="transcript" />
       <TranscriptEditor
         id={id}
         timed={timed}

@@ -162,3 +162,48 @@ ${text}`;
   const r = await generateJson<{ segments: RawSeg[] }>([{ text: prompt }], SEG_SCHEMA);
   return r.segments ?? [];
 }
+
+const DRAFT_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    summary: { type: "ARRAY", items: { type: "OBJECT", properties: { text: { type: "STRING" }, evidence: { type: "STRING" } }, required: ["text", "evidence"] } },
+    chapters: { type: "ARRAY", items: { type: "OBJECT", properties: { start: { type: "STRING" }, title: { type: "STRING" } }, required: ["start", "title"] } },
+    links: { type: "ARRAY", items: { type: "OBJECT", properties: { label: { type: "STRING" }, mentioned: { type: "STRING" } }, required: ["label", "mentioned"] } },
+  },
+  required: ["summary", "chapters", "links"],
+};
+export type RawDraft = { summary: { text: string; evidence: string }[]; chapters: { start: string; title: string }[]; links: { label: string; mentioned: string }[] };
+
+// 옮긴 글로 쇼노트 초안 만들기 (요약 문장마다 근거 위치, 챕터, 언급된 링크 이름)
+export async function draftFromTranscript(transcript: string, opts: { title: string; timed: boolean; tone: "formal" | "casual"; hosts: string[]; guests: string[] }) {
+  if (FAKE === "fail") throw new GeminiError(500, "generate 500: fake", true);
+  if (FAKE) {
+    const rows = transcript.split("\n").filter(Boolean);
+    const pick = (i: number) => (rows[Math.min(i, rows.length - 1)] ?? "").match(/^\[([^\]]+)\]/)?.[1] ?? "";
+    return {
+      summary: [
+        { text: opts.tone === "formal" ? "게스트는 숫자를 먼저 보는 습관이 가장 중요했다고 말했습니다." : "게스트는 숫자를 먼저 보는 습관이 가장 중요했다고 말해요.", evidence: pick(1) },
+        { text: opts.tone === "formal" ? "진행자는 오늘 이야기를 이어 가며 질문을 던졌습니다." : "진행자는 오늘 이야기를 이어 가며 질문을 던져요.", evidence: pick(0) },
+        { text: "근거를 찾을 수 없는 문장입니다.", evidence: "" },
+      ],
+      chapters: [{ start: pick(0), title: "인사" }, { start: pick(3), title: "본론" }, { start: pick(6), title: "마무리" }],
+      links: [{ label: "작은가게 회계 안내", mentioned: pick(1) }],
+    } as RawDraft;
+  }
+  const where = opts.timed ? "녹음 시각(대괄호 안의 분:초)" : "문단 번호(대괄호 안의 숫자)";
+  const tone = opts.tone === "formal" ? "격식 있는 존댓말(~합니다, ~했습니다)" : "부드러운 존댓말(~해요, ~했어요)";
+  const prompt = `팟캐스트 에피소드 "${opts.title}"의 옮긴 글로 쇼노트 초안을 만드는 일입니다.
+진행자: ${opts.hosts.join(", ") || "-"} / 게스트: ${opts.guests.join(", ") || "없음"}
+
+[규칙]
+1. summary: 이 회차의 핵심 내용을 5~8문장으로 요약하세요. 문장마다 ${tone}을 쓰세요.
+   - 각 문장은 옮긴 글에 실제로 나온 내용만 쓰고, evidence에는 그 내용이 나온 ${where}를 그대로 적으세요.
+   - 숫자·금액·성과처럼 옮긴 글에서 확인할 수 없는 내용은 지어내지 마세요. 근거가 없으면 그 문장을 쓰지 마세요.
+   - 과장하거나 단정하는 표현(최고, 반드시, 완벽한 등)은 쓰지 마세요.
+2. chapters: 주제가 바뀌는 곳마다 챕터를 3~8개 만드세요. start는 그 주제가 시작되는 ${where}, title은 20자 이내의 짧은 제목.${opts.timed ? " 첫 챕터는 맨 처음 구간에서 시작하세요." : ""}
+3. links: 옮긴 글에서 언급된 웹사이트·자료·책·서비스·가게 소개 페이지 같은 '찾아볼 만한 것'의 이름만 적으세요. 주소(URL)는 절대 만들지 마세요. mentioned는 언급된 ${where}. 없으면 빈 배열.
+
+[옮긴 글]
+${transcript}`;
+  return generateJson<RawDraft>([{ text: prompt }], DRAFT_SCHEMA, 16384);
+}

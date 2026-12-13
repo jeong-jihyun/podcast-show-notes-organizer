@@ -4,6 +4,7 @@ import { sql, audit } from "./db";
 import * as C from "./core";
 import { uploadFile, waitActive, deleteFile, transcribeAudioChunk, splitScriptChunk, GeminiError, RawSeg, FAKE } from "./gemini";
 import { monthKey } from "./plans";
+import { runDraft } from "./draft";
 
 export const CHUNK_SEC = 600;
 export const CHUNK_CHARS = 12000;
@@ -170,7 +171,13 @@ export async function drive(id: number, origin: string, token: string, schedule:
   const t0 = Date.now();
   for (;;) {
     const r = await runStep(id);
-    if (r === "done" || r === "idle") return r;
+    if (r === "done") {
+      // 글 옮기기가 끝나면 바로 초안 만들기
+      const e = (await sql`select transcript_done from episodes where id = ${id}`) as { transcript_done: boolean }[];
+      if (e[0]?.transcript_done) await runDraft(id);
+      return r;
+    }
+    if (r === "idle") return r;
     if (r === "retry") await new Promise((res) => setTimeout(res, 15000));
     if (Date.now() - t0 > 150_000) {
       schedule(() => fetch(`${origin}/api/internal/transcribe`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, token }) }).catch(() => {}));

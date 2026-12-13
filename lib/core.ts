@@ -260,41 +260,60 @@ export const DEFAULT_TEMPLATE: Template = {
 export const AD_MARK = "[광고]";
 export const PLATFORM_LABEL: Record<Platform, string> = { podcast: "팟캐스트 앱", youtube: "유튜브", blog: "블로그·뉴스레터" };
 
+export const PLATFORM_LIMIT: Record<Platform, number> = { podcast: 4000, youtube: 5000, blog: 100000 };
+
+// 플랫폼마다 다른 발행용 텍스트
+// - 팟캐스트 앱: 짧은 문단 요약 → 링크 → 타임라인 (앱 설명란 4,000자)
+// - 유튜브: 첫 줄에 핵심 한 문장(접힌 상태에서 보임) → 나머지 요약 → 챕터(00:00 시작) → 링크 → 해시태그(최대 15개, 5,000자)
+// - 블로그·뉴스레터: 제목·소제목이 있는 긴 글, 요약은 근거 시각과 함께 목록, 링크는 [이름](주소)
 export function renderPublishText(
   platform: Platform,
-  data: { title: string; number?: number | null; lines: NoteLine[]; chapters: BuiltChapter[]; links: Link[] },
+  data: { title: string; number?: number | null; lines: NoteLine[]; chapters: BuiltChapter[]; links: Link[]; timed?: boolean },
   template: Template = DEFAULT_TEMPLATE,
 ) {
-  // 확인했고 근거가 있는 문장만
+  const timed = data.timed !== false;
   const lines = data.lines.filter((l) => l.confirmed && l.evidenceSec != null);
   const links = data.links.filter((l) => l.url && validateUrl(l.url));
+  const ad = (l: Link) => (l.sponsored ? AD_MARK + " " : "");
   const blocks: Record<string, string> = {};
   if (lines.length) {
-    blocks.summary = platform === "blog" ? lines.map((l) => l.text).join("\n\n") : lines.map((l) => l.text).join(" ");
+    if (platform === "youtube") blocks.summary = [lines[0].text, lines.slice(1).map((l) => l.text).join(" ")].filter(Boolean).join("\n\n");
+    else if (platform === "blog")
+      blocks.summary = "## 이번 회차 요약\n" + lines.map((l) => `- ${l.text}${timed ? ` (${formatTime(l.evidenceSec!)})` : ""}`).join("\n");
+    else blocks.summary = lines.map((l) => l.text).join(" ");
   }
-  if (data.chapters.length) {
-    const head = platform === "blog" ? "## 챕터\n" : "챕터\n";
-    blocks.chapters = head + data.chapters.map((c) => `${formatTime(c.startSec)} ${c.title}`).join("\n");
+  if (data.chapters.length && timed) {
+    const rows = data.chapters.map((c) => `${formatTime(c.startSec)} ${c.title}`).join("\n");
+    blocks.chapters = platform === "blog" ? "## 챕터\n" + data.chapters.map((c) => `- ${formatTime(c.startSec)} ${c.title}`).join("\n")
+      : platform === "youtube" ? "챕터\n" + rows : "타임라인\n" + rows;
   }
   if (links.length) {
-    const head = platform === "blog" ? "## 언급된 링크\n" : "언급된 링크\n";
-    blocks.links = head + links.map((l) => `${l.sponsored ? AD_MARK + " " : ""}${l.label} ${l.url}`).join("\n");
+    blocks.links = platform === "blog"
+      ? "## 언급된 링크\n" + links.map((l) => `- ${ad(l)}[${l.label}](${l.url})`).join("\n")
+      : "언급된 링크\n" + links.map((l) => `${ad(l)}${l.label}: ${l.url}`).join("\n");
   }
+  const order = platform === "podcast" ? ["summary", "links", "chapters"].filter((k) => template.order.includes(k as never)) : template.order;
   const parts: string[] = [];
-  if (platform === "blog") parts.push(`# ${data.number ? `EP.${data.number} ` : ""}${data.title}`);
+  if (platform === "blog") parts.push(`# ${data.number != null ? `EP.${data.number} ` : ""}${data.title}`);
   if (template.header.trim()) parts.push(template.header.trim());
-  for (const k of template.order) if (blocks[k]) parts.push(blocks[k]);
+  for (const k of order) if (blocks[k]) parts.push(blocks[k]);
   if (template.footer.trim()) parts.push(template.footer.trim());
-  if (template.hashtags.length) parts.push(template.hashtags.map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" "));
+  const tags = template.hashtags.map((h) => h.trim()).filter(Boolean).map((h) => (h.startsWith("#") ? h : `#${h}`));
+  if (tags.length) parts.push((platform === "youtube" ? tags.slice(0, 15) : tags).join(" "));
   const text = parts.join("\n\n");
 
   const missing: string[] = [];
   if (!lines.length) missing.push("확인한 요약 문장이 없어요");
-  if (platform === "youtube") {
+  if (platform === "youtube" && timed) {
     const v = validateChapters(data.chapters);
     if (!v.ok) missing.push(...v.issues);
   }
-  if (data.links.some((l) => !l.url)) missing.push("주소가 비어 있는 링크가 있어요");
+  if (platform === "youtube" && tags.length > 15) missing.push("유튜브 해시태그는 15개까지만 들어가요");
+  if (text.length > PLATFORM_LIMIT[platform]) missing.push(`${PLATFORM_LABEL[platform]} 설명은 ${PLATFORM_LIMIT[platform].toLocaleString()}자까지예요`);
+  const empty = data.links.filter((l) => !l.url);
+  if (empty.length) missing.push(`주소가 비어 있는 링크는 빠졌어요: ${empty.map((l) => l.label).join(", ")}`);
+  const bad = links.filter((l) => l.reachable === false);
+  if (bad.length) missing.push(`열리지 않는 링크가 있어요: ${bad.map((l) => l.label).join(", ")}`);
   return { text, length: text.length, missing, excluded: data.lines.length - lines.length };
 }
 

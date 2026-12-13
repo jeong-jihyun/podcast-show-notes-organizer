@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { runDraft } from "@/lib/draft";
+import { geminiReady } from "@/lib/gemini";
 import { sql, ensureSchema, audit } from "@/lib/db";
 import { getUser, getUsage } from "@/lib/auth";
 import * as C from "@/lib/core";
@@ -72,6 +74,7 @@ export async function POST(req: Request) {
        select $1, * from unnest($2::int[], $3::text[], $4::text[], $5::int[])`,
       [id, segments.map((s) => s.startSec), segments.map((s) => s.speaker), segments.map((s) => s.text), segments.map((_, i) => i)],
     );
+  if (segments.length && geminiReady()) after(() => runDraft(id)); // srt 대본은 바로 초안 만들기
   await audit(user.id, "episode.create", `episode:${id}`, null, { title: e.title, source, guestConsent: hasGuests && !!b.guestConsent });
   return NextResponse.json({ data: { id } }, { status: 201 });
 }

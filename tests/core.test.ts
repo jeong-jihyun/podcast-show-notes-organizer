@@ -112,6 +112,19 @@ describe("쇼노트와 발행", () => {
     expect(r.text).toContain("00:00 인사와 게스트 소개");
     expect(r.excluded).toBe(1);
     expect(r.missing).toEqual([]);
+    // 플랫폼마다 다르게
+    const pod = C.renderPublishText("podcast", { title: "t", lines: confirmed, chapters, links });
+    const blog = C.renderPublishText("blog", { title: "t", number: 42, lines: confirmed, chapters, links });
+    expect(pod.text).not.toBe(r.text);
+    expect(pod.text.indexOf("언급된 링크")).toBeLessThan(pod.text.indexOf("타임라인"));
+    expect(blog.text).toContain("[협찬사 소개](https://sponsor.example)");
+    expect(blog.text).toContain("(12:40)");
+    // 안 열리는 링크 경고
+    const bad = C.renderPublishText("podcast", { title: "t", lines: confirmed, chapters, links: [{ ...links[1], reachable: false }] });
+    expect(bad.missing.join()).toContain("열리지 않는 링크");
+    // 대본(시각 없음)은 챕터·시각을 넣지 않음
+    const nt = C.renderPublishText("blog", { title: "t", lines: confirmed, chapters, links, timed: false });
+    expect(nt.text).not.toContain("## 챕터");
   });
   it("상태 전이", () => {
     expect(C.canMove("input", "transcribing")).toBe(true);
