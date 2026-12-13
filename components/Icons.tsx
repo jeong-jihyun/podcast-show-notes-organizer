@@ -17,6 +17,7 @@ const P: Record<string, React.ReactNode> = {
   text: <path d="M5 6h14M5 11h14M5 16h9" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
   play: <path d="M7 5l12 7-12 7z" />,
+  template: (<><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>),
   mail: (<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>),
 };
 export function Icon({ name, size }: { name: keyof typeof P | string; size?: number }) {

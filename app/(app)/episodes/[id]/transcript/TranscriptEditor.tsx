@@ -12,8 +12,9 @@ async function patch(id: number, body: object) {
   return j.data as { count: number };
 }
 
-export default function TranscriptEditor({ id, timed, playable, expiresAt, hosts, guests, initial }: {
+export default function TranscriptEditor({ id, timed, playable, expiresAt, hosts, guests, initial, onPlay, hasDraft = false, expert = true }: {
   id: number; timed: boolean; playable: boolean; expiresAt: string | null; hosts: string[]; guests: string[]; initial: Seg[];
+  onPlay?: (sec: number) => void; hasDraft?: boolean; expert?: boolean;
 }) {
   const [segs, setSegs] = useState(initial);
   const [editing, setEditing] = useState<number | null>(null);
@@ -25,6 +26,7 @@ export default function TranscriptEditor({ id, timed, playable, expiresAt, hosts
   const speakers = useMemo(() => Array.from(new Set(segs.map((s) => s.speaker))), [segs]);
   const people = useMemo(() => Array.from(new Set([...hosts, ...guests, ...speakers])), [hosts, guests, speakers]);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [renamed, setRenamed] = useState(false);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const hits = from ? segs.reduce((n, s) => n + (s.text.split(from).length - 1), 0) : 0;
@@ -41,6 +43,7 @@ export default function TranscriptEditor({ id, timed, playable, expiresAt, hosts
   }, []);
 
   function play(i: number) {
+    if (onPlay) return onPlay(segs[i].startSec);
     const a = audioRef.current;
     if (!a) return;
     a.currentTime = segs[i].startSec;
@@ -78,6 +81,7 @@ export default function TranscriptEditor({ id, timed, playable, expiresAt, hosts
       setSegs(segs.map((x) => (x.speaker === fromName ? { ...x, speaker: toName } : x)));
       setNames({ ...names, [fromName]: "" });
       setToast(`${r.count}구간의 말한 사람을 '${toName}'(으)로 바꿨어요`);
+      if (hasDraft) setRenamed(true);
     } catch (e) { setToast((e as Error).message); }
   }
   async function replaceAll() {
@@ -96,7 +100,7 @@ export default function TranscriptEditor({ id, timed, playable, expiresAt, hosts
 
   return (
     <>
-      {timed && playable && (
+      {timed && playable && !onPlay && (
         <div className="card player">
           <audio ref={audioRef} controls preload="none" src={`/api/episodes/${id}/audio`} onTimeUpdate={onTime} />
           <p className="muted small" style={{ margin: "4px 0 0" }}>시각을 누르면 그 부분부터 들려요 · 녹음은 {daysLeft}일 뒤 자동으로 지워져요</p>
@@ -104,7 +108,12 @@ export default function TranscriptEditor({ id, timed, playable, expiresAt, hosts
       )}
       {timed && !playable && segs.length > 0 && <div className="info">녹음 보관 기간(7일)이 지나 들어 보기는 할 수 없어요. 옮긴 글 고치기는 계속 할 수 있어요.</div>}
 
-      <div className="tools">
+      {renamed && (
+        <div className="card warn-card"><b>말한 사람 이름을 바꿨어요</b>
+          <p className="muted small" style={{ margin: "4px 0 0" }}>쇼노트 초안에도 새 이름을 쓰려면 초안을 다시 만들어 주세요. (확인 표시는 처음부터 다시 해야 해요)</p>
+          <button className="btn sec" onClick={async () => { const r = await fetch(`/api/episodes/${id}/draft`, { method: "POST" }); setRenamed(false); setToast(r.ok ? "초안을 다시 만들고 있어요" : "다시 만들지 못했어요"); if (r.ok) setTimeout(() => location.reload(), 800); }}>초안 다시 만들기</button></div>
+      )}
+      {expert && <div className="tools">
         <div className="card">
           <b>말한 사람 이름 바꾸기</b>
           <p className="muted small" style={{ margin: "2px 0 0" }}>AI가 붙인 이름이 틀리면 한 번에 바꿔요</p>
@@ -127,7 +136,7 @@ export default function TranscriptEditor({ id, timed, playable, expiresAt, hosts
             <button className="btn" disabled={!hits} onClick={replaceAll}>{from ? `${hits}곳 바꾸기` : "바꾸기"}</button>
           </div>
         </div>
-      </div>
+      </div>}
 
       <section className="card">
         <div className="mini-row" style={{ marginTop: 0 }}>

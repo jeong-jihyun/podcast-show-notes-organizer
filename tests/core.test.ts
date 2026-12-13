@@ -99,6 +99,12 @@ describe("쇼노트와 발행", () => {
     expect(C.validateChapters(chapters.slice(0, 2)).ok).toBe(false);
     expect(C.validateChapters([{ startSec: 0, title: "a", lengthSec: 5 }, ...chapters.slice(1)]).issues).toContain(C.MSG.chapterShort);
   });
+  it("스포티파이 규칙: 3개 이상·30초 간격", () => {
+    expect(C.validateSpotify(chapters).ok).toBe(true);
+    const bad = C.buildChapters([{ startSec: 0, title: "a" }, { startSec: 20, title: "b" }, { startSec: 100, title: "c" }], 300).chapters;
+    expect(C.validateSpotify(bad).issues).toContain("스포티파이 챕터는 30초 이상 간격이어야 해요");
+    expect(C.validateChapters(bad).ok).toBe(true); // 유튜브(10초)는 통과
+  });
   it("확인한 문장만, 협찬 링크 앞엔 광고 표시", () => {
     const confirmed = lines.map((l) => ({ ...l, confirmed: true }));
     const links: C.Link[] = [

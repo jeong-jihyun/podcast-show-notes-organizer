@@ -13,15 +13,16 @@ const FILTERS: { key: string; label: string; test: (e: EpisodeRow) => boolean }[
   { key: "done", label: "완료", test: (e) => e.status === "confirmed" || e.status === "copied" },
 ];
 
-export default async function Episodes({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
+export default async function Episodes({ searchParams }: { searchParams: Promise<{ f?: string; deleted?: string }> }) {
   const user = await requireUser();
-  const { f = "all" } = await searchParams;
+  const { f = "all", deleted } = await searchParams;
   const all = await listEpisodes(user.id);
   const cur = FILTERS.find((x) => x.key === f) ?? FILTERS[0];
   const list = all.filter(cur.test);
   return (
     <>
       <PageTitle title="에피소드" right={<span className="muted small">{all.length}편</span>} />
+      {deleted && <div className="info" role="status">&lsquo;{deleted}&rsquo; 회차의 데이터를 지웠어요.</div>}
       {all.length > 0 && (
         <nav className="chips" aria-label="상태로 거르기">
           {FILTERS.map((x) => (

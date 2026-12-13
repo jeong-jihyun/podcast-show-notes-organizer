@@ -6,13 +6,15 @@ import { Icon } from "./Icons";
 export const TABS = [
   { href: "/", key: "home", label: "홈" },
   { href: "/episodes", key: "episodes", label: "에피소드" },
-  { href: "/notes", key: "notes", label: "쇼노트", plus: true },
-  { href: "/publish", key: "publish", label: "발행용" },
+  { href: "/episodes/new", key: "plus", label: "새 녹음", plus: true },
+  { href: "/template", key: "template", label: "서식" },
   { href: "/my", key: "my", label: "내 정보" },
 ];
 
 function active(path: string, href: string) {
-  return href === "/" ? path === "/" : path === href || path.startsWith(href + "/");
+  if (href === "/") return path === "/";
+  if (href === "/episodes") return path === "/episodes" || (path.startsWith("/episodes/") && !path.startsWith("/episodes/new"));
+  return path === href || path.startsWith(href + "/");
 }
 
 export function Shell({ email, children }: { email: string; children: React.ReactNode }) {
@@ -33,7 +35,7 @@ export function Shell({ email, children }: { email: string; children: React.Reac
               <Icon name={t.key} />{t.label}
             </Link>
           ))}
-          <Link href="/episodes/new" className="new"><Icon name="plus" />새 에피소드</Link>
+
         </nav>
         <main className="content">{children}</main>
       </div>

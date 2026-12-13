@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql, audit } from "@/lib/db";
 import { getUser } from "@/lib/auth";
+import { ACCESS } from "@/lib/access";
 
 type Op =
   | { op: "edit"; segId: number; text?: string; speaker?: string }
@@ -14,7 +15,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const user = await getUser();
   if (!user) return fail(401, "UNAUTHORIZED", "다시 로그인해 주세요");
   const id = Number((await params).id);
-  const own = (await sql`select id from episodes where id = ${id} and user_id = ${user.id}`) as unknown[];
+  const own = (await sql.query(`select id from episodes where id = $2 and ${ACCESS("user_id", "$1")}`, [user.id, id])) as unknown[];
   if (!own.length) return fail(404, "NOT_FOUND", "에피소드를 찾지 못했어요");
   const b = (await req.json().catch(() => ({}))) as Op;
   if (b.op === "edit") {

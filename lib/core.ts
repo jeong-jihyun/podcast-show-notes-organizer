@@ -209,6 +209,15 @@ export function buildChapters(chapters: Chapter[], durationSec: number) {
   }));
   return { chapters: built, fixedFirst };
 }
+// 스포티파이 규칙: 3개 이상, 챕터 시작 사이 30초 이상 (Spotify for Creators 도움말)
+export const SPOTIFY_MIN_GAP = 30;
+export function validateSpotify(chapters: BuiltChapter[]) {
+  const issues: string[] = [];
+  if (chapters.length < LIMITS.chapterMinCount) issues.push("스포티파이 챕터는 3개 이상이어야 해요");
+  const shortIndexes = chapters.flatMap((c, i) => (c.lengthSec < SPOTIFY_MIN_GAP ? [i] : []));
+  if (shortIndexes.length) issues.push("스포티파이 챕터는 30초 이상 간격이어야 해요");
+  return { ok: issues.length === 0, issues, shortIndexes };
+}
 export function validateChapters(chapters: BuiltChapter[]) {
   const issues: string[] = [];
   if (!chapters.length || chapters[0].startSec !== 0) issues.push("유튜브 챕터는 00:00으로 시작해야 해요");
@@ -306,6 +315,10 @@ export function renderPublishText(
   if (!lines.length) missing.push("확인한 요약 문장이 없어요");
   if (platform === "youtube" && timed) {
     const v = validateChapters(data.chapters);
+    if (!v.ok) missing.push(...v.issues);
+  }
+  if (platform === "podcast" && timed && data.chapters.length) {
+    const v = validateSpotify(data.chapters);
     if (!v.ok) missing.push(...v.issues);
   }
   if (platform === "youtube" && tags.length > 15) missing.push("유튜브 해시태그는 15개까지만 들어가요");

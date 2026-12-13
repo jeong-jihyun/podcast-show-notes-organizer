@@ -26,9 +26,18 @@ export default async function Home() {
           <Link href="/my"><b style={{ color: "var(--dark)" }}>{usage.remaining}분</b><span>남은 분량</span></Link>
         </div>
       </div>
-      {recent.length === 0 ? (
-        <Empty icon="mic" title="녹음을 올리면 쇼노트 초안을 만들어 드려요" sub="먼저 샘플 에피소드로 만드는 과정을 둘러볼 수도 있어요"><AddSampleButton /></Empty>
-      ) : (
+      {eps.filter((e) => !e.is_sample).length === 0 && (
+        <section className="card">
+          <h3 style={{ marginTop: 0 }}>쇼노트함은 이렇게 써요</h3>
+          <div className="guide">
+            <div><span>1</span><p><b>녹음 올리기</b>제목·게스트와 녹음 파일(또는 대본)만 넣어요</p></div>
+            <div><span>2</span><p><b>기다리기</b>AI가 글로 옮기고 쇼노트 초안까지 만들어요. 다른 일을 해도 돼요</p></div>
+            <div><span>3</span><p><b>확인하고 복사</b>근거 시각을 눌러 들어 보고 확인한 뒤, 플랫폼별 텍스트를 복사해요</p></div>
+          </div>
+          {!eps.some((e) => e.is_sample) && <AddSampleButton label="샘플로 먼저 보기 (분량 안 씀)" />}
+        </section>
+      )}
+      {recent.length === 0 ? null : (
         <>
           <div className="row between" style={{ margin: "20px 0 10px" }}>
             <h2 style={{ margin: 0 }}>최근 에피소드</h2>

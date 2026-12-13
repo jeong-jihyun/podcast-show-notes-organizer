@@ -8,8 +8,9 @@ import type { NoteRow } from "@/lib/episodes";
 
 type Seg = { start_sec: number; speaker: string; text: string };
 
-export default function NotesEditor({ id, sample, timed, playable, draftState, draftError, transcriptDone, initial, segments }: {
+export default function NotesEditor({ id, sample, timed, playable, draftState, draftError, transcriptDone, initial, segments, expert = true, onPlay, embedded = false }: {
   id: number; sample: boolean; timed: boolean; playable: boolean; draftState: string | null; draftError: string | null; transcriptDone: boolean; initial: NoteRow[]; segments: Seg[];
+  expert?: boolean; onPlay?: (sec: number) => void; embedded?: boolean;
 }) {
   const router = useRouter();
   const [lines, setLines] = useState(initial);
@@ -44,6 +45,7 @@ export default function NotesEditor({ id, sample, timed, playable, draftState, d
     return true;
   }
   function play(sec: number) {
+    if (onPlay) return onPlay(sec);
     const a = audio.current;
     if (!a) return;
     a.currentTime = sec;
@@ -72,7 +74,7 @@ export default function NotesEditor({ id, sample, timed, playable, draftState, d
 
   return (
     <>
-      {playable && timed && <div className="card player"><audio ref={audio} controls preload="none" src={`/api/episodes/${id}/audio`} /></div>}
+      {playable && timed && !onPlay && <div className="card player"><audio ref={audio} controls preload="none" src={`/api/episodes/${id}/audio`} /></div>}
       {draftState === "failed" && (
         <div className="card warn-card"><b>{draftError ?? "초안을 만들지 못했어요"}</b>
           <button className="btn" disabled={busy} onClick={regen}>초안 다시 만들기</button></div>
@@ -84,7 +86,7 @@ export default function NotesEditor({ id, sample, timed, playable, draftState, d
             {stats.noev > 0 && <span className="sev high">근거 없음 {stats.noev}</span>}
             {left > 0 && <span className="sev low">확인 남음 {left}</span>}
           </div>
-          <div className="info">근거 시각을 눌러 녹음과 옮긴 글을 확인한 뒤 &lsquo;확인&rsquo;을 눌러 주세요. <b>확인한 문장만 발행용에 들어가요.</b></div>
+          {!embedded && <div className="info">근거 시각을 눌러 녹음과 옮긴 글을 확인한 뒤 &lsquo;확인&rsquo;을 눌러 주세요. <b>확인한 문장만 발행용에 들어가요.</b></div>}
         </>
       )}
       {lines.map((l) => {
@@ -112,16 +114,16 @@ export default function NotesEditor({ id, sample, timed, playable, draftState, d
               {l.evidence_sec != null && (l.confirmed
                 ? <button className="done" onClick={() => op({ op: "confirm", lineId: l.id, confirmed: false })}><Icon name="check" size={14} /> 확인함 · 취소</button>
                 : <button className="yes" onClick={() => op({ op: "confirm", lineId: l.id, confirmed: true })}>확인</button>)}
-              <select aria-label="근거 시각 고르기" value={l.evidence_sec ?? ""} onChange={(e) => op({ op: "evidence", lineId: l.id, sec: e.target.value === "" ? null : Number(e.target.value) }, "근거 시각을 바꿨어요")}>
+              {(expert || l.evidence_sec == null) && <select aria-label="근거 시각 고르기" value={l.evidence_sec ?? ""} onChange={(e) => op({ op: "evidence", lineId: l.id, sec: e.target.value === "" ? null : Number(e.target.value) }, "근거 시각을 바꿨어요")}>
                 <option value="">근거 시각 고르기</option>
                 {segments.map((s, i) => <option key={i} value={s.start_sec}>{label(s.start_sec)} {s.speaker}: {s.text.slice(0, 24)}</option>)}
-              </select>
-              <button onClick={() => op({ op: "delete", lineId: l.id }, "문장을 뺐어요")}>빼기</button>
+              </select>}
+              {(expert || l.evidence_sec == null) && <button onClick={() => op({ op: "delete", lineId: l.id }, "문장을 뺐어요")}>빼기</button>}
             </div>
           </div>
         );
       })}
-      {lines.length > 0 && (
+      {lines.length > 0 && expert && (
         <div className="card">
           <b>문장 직접 넣기</b>
           <div className="mini-row">
@@ -131,8 +133,8 @@ export default function NotesEditor({ id, sample, timed, playable, draftState, d
         </div>
       )}
       {left > 0 && <button className="btn sec" onClick={() => op({ op: "confirmAll" }, `근거가 있는 ${left}문장을 모두 확인했어요`)}>근거 있는 문장 모두 확인 ({left})</button>}
-      {lines.length > 0 && <Link href={`/episodes/${id}/chapters`} className="btn">다음: 챕터·링크</Link>}
-      {!sample && (askRegen ? (
+      {lines.length > 0 && !embedded && <Link href={`/episodes/${id}/chapters`} className="btn">다음: 챕터·링크</Link>}
+      {!sample && (expert || !lines.length) && (askRegen ? (
         <div className="card" style={{ marginTop: 10 }}>
           <b>초안을 다시 만들까요?</b>
           <p className="muted small" style={{ margin: "4px 0 0" }}>지금 요약·챕터·링크와 확인 표시가 모두 새 초안으로 바뀌어요.</p>
