@@ -9,7 +9,7 @@ export const OAUTH = {
   kakao: {
     id: process.env.KAKAO_REST_KEY, secret: process.env.KAKAO_CLIENT_SECRET,
     auth: "https://kauth.kakao.com/oauth/authorize", token: "https://kauth.kakao.com/oauth/token",
-    scope: "profile_nickname account_email", me: "https://kapi.kakao.com/v2/user/me",
+    scope: "", me: "https://kapi.kakao.com/v2/user/me",
   },
   naver: {
     id: process.env.NAVER_CLIENT_ID, secret: process.env.NAVER_CLIENT_SECRET,
