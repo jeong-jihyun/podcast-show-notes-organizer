@@ -17,7 +17,7 @@ export async function runDraft(id: number) {
   if (!lock[0]) return;
   const e = lock[0];
   const userId = Number(e.user_id);
-  const timed = e.source === "audio" || e.script_format === "srt";
+  const timed = (e.source === "audio" && e.script_format !== "plan") || e.script_format === "srt";
   try {
     const rows = (await sql`select start_sec, speaker, text from segments where episode_id = ${id} order by idx`) as { start_sec: number; speaker: string; text: string }[];
     if (!rows.length) throw new GeminiError(400, "옮긴 글이 없어요", false);

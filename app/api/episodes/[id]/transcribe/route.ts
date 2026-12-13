@@ -29,7 +29,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     after(() => fetch(`${origin}/api/internal/transcribe`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, token: e.job_token }) }).catch(() => {}));
     return NextResponse.json({ data: { resumed: true } }, { status: 202 });
   }
-  if (!(e.status === "input" || e.status === "failed")) return fail(409, "INVALID_STATE", "이미 처리 중이거나 끝난 에피소드예요");
+  const planOnly = e.script_format === "plan" && e.source === "audio";
+  if (!(e.status === "input" || e.status === "failed" || (planOnly && e.status !== "transcribing"))) return fail(409, "INVALID_STATE", "이미 처리 중이거나 끝난 에피소드예요");
 
   if (e.source === "audio") {
     const pathname = b.pathname ?? (e.audio_pathname as string | null);
@@ -48,6 +49,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const ok = await chargeMinutes(user.id, id, minutes, PLANS[user.plan].minutes);
       if (!ok) return fail(402, "QUOTA_EXCEEDED", MSG.quota);
     }
+    if (planOnly) await sql`update episodes set script_format = null, transcript_done = false where id = ${id}`;
     await startJob(id, "audio", dur, null);
   } else {
     if (e.script_format === "srt") return fail(409, "INVALID_STATE", "자막 대본은 이미 시각과 함께 나뉘어 있어요");

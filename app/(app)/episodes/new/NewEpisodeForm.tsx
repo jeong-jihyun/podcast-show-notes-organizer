@@ -6,8 +6,9 @@ import * as C from "@/lib/core";
 import { uploadAndStart, startTranscribe } from "@/components/transcribeClient";
 import { SamplePicker } from "@/components/SamplePicker";
 import { sampleByKind, sampleSrt } from "@/lib/sample";
+import { PlanFilePicker, uploadPlanFiles } from "@/components/PlanPanel";
 
-type Src = "audio" | "script";
+type Src = "audio" | "script" | "plan";
 const AUDIO_ACCEPT = ".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav";
 
 function readDuration(file: File): Promise<number> {
@@ -24,6 +25,8 @@ function readDuration(file: File): Promise<number> {
 export default function NewEpisodeForm({ userId, nextNumber, remaining, quota }: { userId: number; nextNumber: number; remaining: number; quota: number }) {
   const router = useRouter();
   const [src, setSrc] = useState<Src>("audio");
+  const [planFiles, setPlanFiles] = useState<File[]>([]);
+  const [planErr, setPlanErr] = useState("");
   const [title, setTitle] = useState("");
   const [number, setNumber] = useState(String(nextNumber));
   const [hosts, setHosts] = useState("");
@@ -56,6 +59,9 @@ export default function NewEpisodeForm({ userId, nextNumber, remaining, quota }:
     if (audioErr) errs.file = audioErr;
     else if (!audio) errs.file = "녹음 파일을 골라 주세요";
     else if (minutes > remaining) errs.file = C.MSG.quota;
+  } else if (src === "plan") {
+    if (planErr) errs.plan = planErr;
+    else if (!planFiles.length) errs.plan = "대본·스토리보드 파일을 골라 주세요";
   } else {
     if (!C.validateScript(script).ok) errs.script = C.MSG.script;
     else if (scriptFmt === "srt" && !srtCount) errs.script = "자막 파일에서 문장을 찾지 못했어요";
@@ -131,6 +137,9 @@ export default function NewEpisodeForm({ userId, nextNumber, remaining, quota }:
           if (src === "audio" && fileRef.current && audio) {
             setPhase("uploading");
             await uploadAndStart(userId, id, fileRef.current, audio.sec, setPct);
+          } else if (src === "plan") {
+            setPhase("uploading");
+            await uploadPlanFiles(userId, id, planFiles, () => {});
           } else if (src === "script" && scriptFmt !== "srt") {
             setPhase("starting");
             await startTranscribe(id);
@@ -172,6 +181,7 @@ export default function NewEpisodeForm({ userId, nextNumber, remaining, quota }:
       <div className="seg" role="tablist" aria-label="올릴 자료">
         <button type="button" role="tab" aria-selected={src === "audio"} className={src === "audio" ? "on" : ""} onClick={() => { setSrc("audio"); setServerErr([]); }}><Icon name="mic" />녹음 파일</button>
         <button type="button" role="tab" aria-selected={src === "script"} className={src === "script" ? "on" : ""} onClick={() => { setSrc("script"); setServerErr([]); }}><Icon name="text" />대본</button>
+        <button type="button" role="tab" aria-selected={src === "plan"} className={src === "plan" ? "on" : ""} onClick={() => { setSrc("plan"); setServerErr([]); }}><Icon name="file" />대본·스토리보드</button>
       </div>
 
       <div className="form-grid">
@@ -225,6 +235,12 @@ export default function NewEpisodeForm({ userId, nextNumber, remaining, quota }:
             </div>
           )}
         </>
+      ) : src === "plan" ? (
+        <>
+          <label className="f">녹음 전 대본·스토리보드 <span className="muted small">(처리 분량은 차감되지 않아요)</span></label>
+          <p className="muted small" style={{ margin: "0 0 8px" }}>AI가 장면별 정리표, 녹음용 진행 대본, 빠진 부분 점검, 쇼노트 초안을 만들어요. 녹음은 나중에 이 회차에 올리면 돼요.</p>
+          <PlanFilePicker files={planFiles} setFiles={(f) => { setPlanFiles(f); setTouched((t) => ({ ...t, plan: true })); }} err={show("plan") && !planErr ? errs.plan : planErr} setErr={setPlanErr} />
+        </>
       ) : (
         <>
           <label className="f" htmlFor="script">대본 <span className="muted small">(100~200,000자, 처리 분량은 차감되지 않아요)</span></label>
@@ -254,9 +270,9 @@ export default function NewEpisodeForm({ userId, nextNumber, remaining, quota }:
       )}
 
       {serverErr.some((e) => e.field === "_form") && <p className="ferr" role="alert">{serverErr.find((e) => e.field === "_form")!.reason}</p>}
-      {phase === "uploading" && <div className="bar" aria-label="올리는 중"><i style={{ width: `${pct}%` }} /></div>}
+      {phase === "uploading" && src !== "plan" && <div className="bar" aria-label="올리는 중"><i style={{ width: `${pct}%` }} /></div>}
       <button className="btn" type="submit" disabled={saving || (touched._submit && blocking)}>
-        {phase === "uploading" ? `녹음 올리는 중… ${pct}%` : phase === "starting" ? "글 옮기기 시작하는 중…" : saving ? "저장하는 중…" : src === "audio" ? "녹음 올리기" : "대본으로 만들기"}
+        {phase === "uploading" ? (src === "plan" ? "파일 올리는 중…" : `녹음 올리는 중… ${pct}%`) : phase === "starting" ? "글 옮기기 시작하는 중…" : saving ? "저장하는 중…" : src === "audio" ? "녹음 올리기" : src === "plan" ? "올리고 AI로 정리하기" : "대본으로 만들기"}
       </button>
       {touched._submit && blocking && <p className="muted small" style={{ textAlign: "center" }}>빨간 칸을 확인해 주세요</p>}
     </form>

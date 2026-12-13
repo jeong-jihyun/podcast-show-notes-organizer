@@ -172,3 +172,17 @@ export function sampleSrt(def: SampleDef) {
 
 // 클라이언트에 넘기는 가벼운 목록
 export const SAMPLE_LIST = SAMPLES.map((s) => ({ kind: s.kind, label: s.label, desc: s.desc }));
+
+// 샘플 회차의 '녹음 전 대본·스토리보드 정리' 결과 (장면표·진행 대본·점검)
+export function buildSamplePlan(def: SampleDef) {
+  const chs = def.chapters;
+  const sceneOf = (sec: number) => { let n = 1; chs.forEach(([t], i) => { if (sec >= t) n = i + 1; }); return n; };
+  const scenes = chs.map(([t, title], i) => {
+    const inScene = def.raw.filter(([s]) => sceneOf(s) === i + 1);
+    return { no: i + 1, title, time: C.formatTime(t), speakers: [...new Set(inScene.map(([, sp]) => sp))].join(", "),
+      content: inScene[0]?.[2].slice(0, 60) ?? "", lines: inScene[1]?.[2] ?? inScene[0]?.[2] ?? "", notes: i === 0 ? "여는 음악 5초" : i === chs.length - 1 ? "끝 음악" : "" };
+  });
+  const runScript = def.raw.map(([s, sp, x], i) => ({ scene: sceneOf(s), speaker: sp, text: x, cue: i === 0 ? "[여는 음악]" : "" }));
+  const gaps = [{ where: `장면 ${chs.length - 1} → ${chs.length}`, issue: "마무리로 넘어가기 전에 오늘 이야기를 한 줄로 정리하는 멘트가 없어요", fix: "\"오늘 이야기를 정리하면…\"처럼 핵심을 한 문장으로 짚고 넘어가 보세요" }];
+  return { scenes, runScript, gaps };
+}

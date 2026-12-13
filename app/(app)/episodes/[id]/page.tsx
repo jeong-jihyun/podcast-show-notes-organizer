@@ -11,6 +11,9 @@ import { Icon } from "@/components/Icons";
 import { DeleteSampleButton } from "@/components/SampleButtons";
 import { DeleteEpisodeButton } from "@/components/DeleteEpisode";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { PlanPanel } from "@/components/PlanPanel";
+import { DownloadPanel } from "@/components/DownloadPanel";
+import type { Plan } from "@/lib/gemini";
 import { TranscribeProgress, AttachAudio, StartScript } from "@/components/TranscribePanel";
 import EpisodeWorkspace from "@/components/EpisodeWorkspace";
 
@@ -28,10 +31,11 @@ export default async function EpisodeDetail({ params, searchParams }: { params: 
   const [f, tpl, usage] = await Promise.all([getFull(e.id), getTemplate(e.user_id), getUsage(user)]);
   const isOwner = e.user_id === user.id;
   const audio = e.source === "audio";
-  const timed = audio || e.script_format === "srt";
+  const planDraft = e.script_format === "plan";
+  const timed = (audio && !planDraft) || e.script_format === "srt";
   const jobRows = (await sql`select status, transcript_done, chunk_total, chunk_done, gem_uri is not null as prepared, job_error, source,
-      extract(epoch from (now() - job_updated_at))::int as idle_sec, audio_pathname is not null as has_audio
-      from episodes where id = ${e.id}`) as ({ has_audio: boolean } & Parameters<typeof TranscribeProgress>[0]["initial"])[];
+      extract(epoch from (now() - job_updated_at))::int as idle_sec, audio_pathname is not null as has_audio, plan_state, plan_error, plan_json, plan_files
+      from episodes where id = ${e.id}`) as ({ has_audio: boolean; plan_state: string | null; plan_error: string | null; plan_json: Plan | null; plan_files: { name: string }[] | null } & Parameters<typeof TranscribeProgress>[0]["initial"])[];
   const job = { ...jobRows[0], segments: e.segments };
   const transcribing = e.status === "transcribing" && !job.transcript_done;
   const tDone = job.transcript_done || (e.segments > 0 && !transcribing);
@@ -58,7 +62,11 @@ export default async function EpisodeDetail({ params, searchParams }: { params: 
       {isNew && <div className="info" role="status">에피소드를 저장했어요.</div>}
       {err && <div className="info" role="alert" style={{ background: "var(--high-bg)", color: "var(--high)" }}>{err}</div>}
 
-      {isOwner && !e.is_sample && audio && e.status === "input" && !job.has_audio && <AttachAudio userId={user.id} id={e.id} remaining={usage.remaining} />}
+      {isOwner && !e.is_sample && audio && (e.status === "input" || (planDraft && e.status !== "transcribing")) && !job.has_audio && <AttachAudio userId={user.id} id={e.id} remaining={usage.remaining} />}
+      {(isOwner && !e.is_sample) || job.plan_json ? (
+        <PlanPanel id={e.id} userId={user.id} canEdit={isOwner && !e.is_sample} state={job.plan_state} error={job.plan_error} plan={job.plan_json}
+          files={(job.plan_files ?? []).map((x) => x.name)} planDraft={planDraft} hasRecording={job.has_audio || (audio && tDone && !planDraft)} />
+      ) : null}
       {isOwner && !e.is_sample && !audio && e.script_format !== "srt" && e.status === "input" && <StartScript id={e.id} />}
       {!e.is_sample && (e.status === "failed" || transcribing) && <TranscribeProgress id={e.id} initial={job} />}
       {drafting && (
@@ -71,6 +79,7 @@ export default async function EpisodeDetail({ params, searchParams }: { params: 
           transcriptDone={tDone} notes={f.notes} segments={f.segments} chapters={f.chapters} links={f.links} template={tpl}
           title={e.title} number={e.number} duration={e.duration_sec ?? 0} copied={e.copied} hosts={e.hosts} guests={e.guests} />
       )}
+      {(e.lines > 0 || job.plan_json || e.segments > 0) && <DownloadPanel id={e.id} has={{ notes: e.lines > 0, plan: !!job.plan_json, transcript: e.segments > 0 && !planDraft }} />}
       {drafting && e.segments > 0 && <Link href={`/episodes/${e.id}/transcript`} className="btn sec">기다리는 동안 옮긴 글 보기</Link>}
 
       <details className="card meta-box" open={!e.segments && !e.lines}>

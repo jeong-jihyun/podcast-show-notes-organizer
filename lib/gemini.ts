@@ -207,3 +207,58 @@ export async function draftFromTranscript(transcript: string, opts: { title: str
 ${transcript}`;
   return generateJson<RawDraft>([{ text: prompt }], DRAFT_SCHEMA, 16384);
 }
+
+// ── 녹음 전 대본·스토리보드 정리 ──
+export type Plan = {
+  scenes: { no: number; title: string; time: string; speakers: string; content: string; lines: string; notes: string }[];
+  runScript: { scene: number; speaker: string; text: string; cue: string }[];
+  gaps: { where: string; issue: string; fix: string }[];
+};
+const PLAN_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    scenes: { type: "ARRAY", items: { type: "OBJECT", properties: {
+      no: { type: "INTEGER" }, title: { type: "STRING" }, time: { type: "STRING" }, speakers: { type: "STRING" },
+      content: { type: "STRING" }, lines: { type: "STRING" }, notes: { type: "STRING" } },
+      required: ["no", "title", "time", "speakers", "content", "lines", "notes"] } },
+    runScript: { type: "ARRAY", items: { type: "OBJECT", properties: {
+      scene: { type: "INTEGER" }, speaker: { type: "STRING" }, text: { type: "STRING" }, cue: { type: "STRING" } },
+      required: ["scene", "speaker", "text", "cue"] } },
+    gaps: { type: "ARRAY", items: { type: "OBJECT", properties: {
+      where: { type: "STRING" }, issue: { type: "STRING" }, fix: { type: "STRING" } }, required: ["where", "issue", "fix"] } },
+  },
+  required: ["scenes", "runScript", "gaps"],
+};
+
+export async function planFromFiles(texts: { name: string; text: string }[], files: { name: string; uri: string; mime: string }[], opts: { title: string; hosts: string[]; guests: string[] }) {
+  if (FAKE === "fail") throw new GeminiError(500, "generate 500: fake", true);
+  if (FAKE) {
+    const host = opts.hosts[0] || "진행자";
+    const guest = opts.guests[0] || "게스트";
+    return {
+      scenes: [
+        { no: 1, title: "여는 인사", time: "00:00", speakers: host, content: "오늘 주제와 게스트 소개", lines: "안녕하세요, 오늘은 작은 가게 이야기를 나눠요.", notes: "배경음 짧게" },
+        { no: 2, title: "본론 — 첫 1년", time: "02:00", speakers: `${host}, ${guest}`, content: "가게를 연 계기와 어려웠던 점", lines: "처음 1년은 숫자를 보는 게 가장 어려웠어요.", notes: "" },
+        { no: 3, title: "마무리", time: "18:00", speakers: host, content: "정리와 다음 회 예고", lines: "다음 주에 또 만나요.", notes: "" },
+      ],
+      runScript: [
+        { scene: 1, speaker: host, text: "안녕하세요, 오늘은 작은 가게를 1년 동안 꾸린 이야기를 들어 볼게요.", cue: "[배경음 5초]" },
+        { scene: 2, speaker: host, text: "가게를 열게 된 계기부터 들려주세요.", cue: "" },
+        { scene: 2, speaker: guest, text: "처음 1년은 숫자를 매일 보는 습관을 들이는 게 가장 어려웠어요.", cue: "" },
+        { scene: 3, speaker: host, text: "오늘 이야기 고맙습니다. 다음 주에 또 만나요.", cue: "[끝 음악]" },
+      ],
+      gaps: [{ where: "장면 2 → 3", issue: "본론에서 마무리로 넘어가는 연결 멘트가 없어요", fix: "핵심 한 줄 정리 후 마무리로 넘어가는 멘트를 넣어 보세요" }],
+    } as Plan;
+  }
+  const prompt = `팟캐스트 에피소드 "${opts.title}"를 녹음하기 전에 만든 대본·스토리보드 자료입니다. 이것을 정리해 주세요.
+진행자: ${opts.hosts.join(", ") || "(모름)"} / 게스트: ${opts.guests.join(", ") || "없음"}
+
+[해야 할 일]
+1. scenes: 자료를 장면(코너) 단위로 나눠 표로 정리하세요. no는 1부터. time은 자료에 적힌 시작 시각이나 예상 시각(분:초)이 있으면 쓰고 없으면 빈칸. speakers는 말하는 사람, content는 장면 내용 한두 문장, lines는 대표 대사나 핵심 멘트, notes는 음악·효과·준비물·화면 같은 연출 메모(없으면 빈칸).
+2. runScript: 진행자가 녹음할 때 그대로 읽기 좋은 진행 대본을 만드세요. 자료에 있는 흐름과 내용을 따르고, 말투만 자연스럽게 다듬으세요. 게스트 대답은 자료에 있는 내용만 쓰고 지어내지 마세요(자료에 없으면 "(게스트 답변)"처럼 비워 두세요). cue에는 [음악], [효과음] 같은 연출 지시를 넣으세요.
+3. gaps: 흐름이 끊기는 곳, 빠진 부분(여는 말·소개·전환·마무리·예고 등), 앞뒤가 맞지 않는 곳을 찾아 where(장면 번호 등), issue(무엇이 문제인지), fix(어떻게 고치면 좋을지)로 적으세요. 문제가 없으면 빈 배열.
+- 자료에 없는 숫자·사실은 만들지 마세요. 과장된 표현은 쓰지 마세요. 모두 한국어로 쓰세요.
+${texts.map((t) => `\n[자료: ${t.name}]\n${t.text.slice(0, 60000)}`).join("\n")}`;
+  const parts: Part[] = [{ text: prompt }, ...files.map((f) => ({ file_data: { mime_type: f.mime, file_uri: f.uri } }))];
+  return generateJson<Plan>(parts, PLAN_SCHEMA, 32768);
+}

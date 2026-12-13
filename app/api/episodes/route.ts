@@ -7,7 +7,7 @@ import * as C from "@/lib/core";
 
 type Body = {
   title?: string; number?: number | null; hosts?: string[]; guests?: string[]; guestConsent?: boolean;
-  source?: "audio" | "script";
+  source?: "audio" | "script" | "plan";
   audio?: { fileName: string; durationSec: number };
   script?: { text: string; format: "txt" | "srt" | "paste" };
 };
@@ -29,7 +29,9 @@ export async function POST(req: Request) {
 
   let durationSec: number | null = null;
   let segments: ReturnType<typeof C.transcribe> = [];
-  if (source === "audio") {
+  if (b.source === "plan") {
+    if (hasGuests && !b.guestConsent) errors.push({ field: "guestConsent", reason: C.MSG.consent });
+  } else if (source === "audio") {
     if (!b.audio?.fileName || !(b.audio.durationSec > 0)) errors.push({ field: "file", reason: "녹음 파일을 골라 주세요" });
     else {
       const usage = await getUsage(user);
@@ -61,7 +63,7 @@ export async function POST(req: Request) {
       (user_id, number, title, hosts, guests, duration_sec, status, source, audio_name, script, script_format,
        guest_consent, consent_guests, consent_at)
     values (${user.id}, ${e.number}, ${e.title}, ${JSON.stringify(e.hosts)}, ${JSON.stringify(e.guests)}, ${durationSec},
-       'input', ${source}, ${source === "audio" ? b.audio!.fileName : null},
+       'input', ${source}, ${source === "audio" ? b.audio?.fileName ?? null : null},
        ${source === "script" ? b.script!.text.trim() : null}, ${source === "script" ? b.script!.format : null},
        ${hasGuests && !!b.guestConsent}, ${JSON.stringify(hasGuests && b.guestConsent ? e.guests : [])},
        ${hasGuests && b.guestConsent ? new Date().toISOString() : null})

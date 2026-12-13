@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql, ensureSchema, audit } from "@/lib/db";
 import { getUser } from "@/lib/auth";
-import { sampleByKind, buildSample } from "@/lib/sample";
+import { sampleByKind, buildSample, buildSamplePlan } from "@/lib/sample";
 
 // 샘플 불러오기: 고른 샘플 회차 1편(옮긴 글·요약·챕터·링크 포함)을 내 목록에 넣음. 종류마다 1편, 분량 차감 없음
 export async function POST(req: Request) {
@@ -18,9 +18,9 @@ export async function POST(req: Request) {
   const status = def.copied ? "copied" : conf === 0 ? "drafted" : conf >= withEv ? "confirmed" : "reviewing";
   const n = (await sql`select coalesce(max(number),0)::int + 1 as n from episodes where user_id = ${user.id}`) as { n: number }[];
   const rows = (await sql`insert into episodes
-      (user_id, number, title, hosts, guests, duration_sec, status, source, audio_name, guest_consent, consent_guests, consent_at, is_sample, sample_kind, transcript_done, draft_state, copied)
+      (user_id, number, title, hosts, guests, duration_sec, status, source, audio_name, guest_consent, consent_guests, consent_at, is_sample, sample_kind, transcript_done, draft_state, copied, plan_json, plan_state, plan_files)
     values (${user.id}, ${n[0].n}, ${def.title}, ${JSON.stringify(def.hosts)}, ${JSON.stringify(def.guests)}, ${def.durationSec},
-      ${status}, 'audio', ${`sample-${def.kind}.m4a`}, ${def.guests.length > 0}, ${JSON.stringify(def.guests)}, ${def.guests.length ? new Date().toISOString() : null}, true, ${def.kind}, true, 'done', ${def.copied})
+      ${status}, 'audio', ${`sample-${def.kind}.m4a`}, ${def.guests.length > 0}, ${JSON.stringify(def.guests)}, ${def.guests.length ? new Date().toISOString() : null}, true, ${def.kind}, true, 'done', ${def.copied}, ${JSON.stringify(buildSamplePlan(def))}, 'done', ${JSON.stringify([{ pathname: '', name: `샘플 스토리보드 - ${def.label}.docx`, size: 0 }])})
     returning id`) as { id: number }[];
   const id = Number(rows[0].id);
   const S = b.segments, L = b.lines, Ch = b.chapters, K = b.links;
