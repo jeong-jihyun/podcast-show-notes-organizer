@@ -16,6 +16,7 @@ const P: Record<string, React.ReactNode> = {
   wave: <path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4M21 12h0" />,
   text: <path d="M5 6h14M5 11h14M5 16h9" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
+  play: <path d="M7 5l12 7-12 7z" />,
   mail: (<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>),
 };
 export function Icon({ name, size }: { name: keyof typeof P | string; size?: number }) {

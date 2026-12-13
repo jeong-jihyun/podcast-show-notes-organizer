@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icons";
 import * as C from "@/lib/core";
+import { uploadAndStart, startTranscribe } from "@/components/transcribeClient";
 
 type Src = "audio" | "script";
 const AUDIO_ACCEPT = ".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav";
@@ -18,7 +19,7 @@ function readDuration(file: File): Promise<number> {
   });
 }
 
-export default function NewEpisodeForm({ nextNumber, remaining, quota }: { nextNumber: number; remaining: number; quota: number }) {
+export default function NewEpisodeForm({ userId, nextNumber, remaining, quota }: { userId: number; nextNumber: number; remaining: number; quota: number }) {
   const router = useRouter();
   const [src, setSrc] = useState<Src>("audio");
   const [title, setTitle] = useState("");
@@ -36,6 +37,9 @@ export default function NewEpisodeForm({ nextNumber, remaining, quota }: { nextN
   const [saving, setSaving] = useState(false);
   const [online, setOnline] = useState(true);
   const pending = useRef(false);
+  const fileRef = useRef<File | null>(null);
+  const [phase, setPhase] = useState<"" | "saving" | "uploading" | "starting">("");
+  const [pct, setPct] = useState(0);
 
   const guestList = C.splitNames(guests);
   const hasGuests = guestList.length > 0;
@@ -79,6 +83,7 @@ export default function NewEpisodeForm({ nextNumber, remaining, quota }: { nextN
       if (sec > C.LIMITS.audioMaxSec) { setAudio(null); setAudioErr(C.MSG.audioLong); return; }
       setAudioErr("");
       setAudio({ name: f.name, size: f.size, sec });
+      fileRef.current = f;
       if (!title.trim()) setTitle(f.name.replace(/\.[^.]+$/, "").slice(0, C.LIMITS.titleMax));
     } catch {
       setAudio(null);
@@ -104,6 +109,7 @@ export default function NewEpisodeForm({ nextNumber, remaining, quota }: { nextN
     if (!navigator.onLine) { pending.current = true; setOnline(false); return; }
     pending.current = false;
     setSaving(true);
+    setPhase("saving");
     setServerErr([]);
     try {
       const r = await fetch("/api/episodes", {
@@ -117,13 +123,30 @@ export default function NewEpisodeForm({ nextNumber, remaining, quota }: { nextN
         }),
       });
       const j = await r.json().catch(() => ({}));
-      if (r.ok) { router.push(`/episodes/${j.data.id}?new=1`); router.refresh(); return; }
+      if (r.ok) {
+        const id = j.data.id as number;
+        try {
+          if (src === "audio" && fileRef.current && audio) {
+            setPhase("uploading");
+            await uploadAndStart(userId, id, fileRef.current, audio.sec, setPct);
+          } else if (src === "script" && scriptFmt !== "srt") {
+            setPhase("starting");
+            await startTranscribe(id);
+          }
+          router.push(`/episodes/${id}`);
+        } catch (err) {
+          router.push(`/episodes/${id}?err=${encodeURIComponent((err as Error).message)}`);
+        }
+        router.refresh();
+        return;
+      }
       setServerErr(j?.error?.fields?.length ? j.error.fields : [{ field: "_form", reason: j?.error?.message ?? "저장하지 못했어요" }]);
     } catch {
       pending.current = true;
       setOnline(false);
     } finally {
       setSaving(false);
+      setPhase("");
     }
   }
 
@@ -218,8 +241,9 @@ export default function NewEpisodeForm({ nextNumber, remaining, quota }: { nextN
       )}
 
       {serverErr.some((e) => e.field === "_form") && <p className="ferr" role="alert">{serverErr.find((e) => e.field === "_form")!.reason}</p>}
+      {phase === "uploading" && <div className="bar" aria-label="올리는 중"><i style={{ width: `${pct}%` }} /></div>}
       <button className="btn" type="submit" disabled={saving || (touched._submit && blocking)}>
-        {saving ? "저장하는 중…" : src === "audio" ? "녹음 올리기" : "대본으로 만들기"}
+        {phase === "uploading" ? `녹음 올리는 중… ${pct}%` : phase === "starting" ? "글 옮기기 시작하는 중…" : saving ? "저장하는 중…" : src === "audio" ? "녹음 올리기" : "대본으로 만들기"}
       </button>
       {touched._submit && blocking && <p className="muted small" style={{ textAlign: "center" }}>빨간 칸을 확인해 주세요</p>}
     </form>

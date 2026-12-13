@@ -9,7 +9,7 @@ export default async function NewEpisode() {
   return (
     <div style={{ maxWidth: 760 }}>
       <PageTitle title="새 에피소드" back="/" right={<span className="muted small">남은 분량 {usage.remaining}분</span>} />
-      <NewEpisodeForm nextNumber={n} remaining={usage.remaining} quota={usage.quota} />
+      <NewEpisodeForm userId={user.id} nextNumber={n} remaining={usage.remaining} quota={usage.quota} />
     </div>
   );
 }

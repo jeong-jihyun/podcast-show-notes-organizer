@@ -19,7 +19,7 @@ export function StepBar({ status }: { status: EpisodeRow["status"] }) {
 
 export function sub(e: EpisodeRow) {
   if (e.status === "input") return e.source === "audio" ? "녹음 준비됨 · 글 옮기기 대기" : "대본 준비됨 · 초안 만들기 대기";
-  if (e.status === "transcribing") return "글로 옮기는 중이에요";
+  if (e.status === "transcribing") return e.lines ? "" : (e as EpisodeRow & { transcript_done?: boolean }).transcript_done ? `옮긴 글 ${e.segments}구간 · 초안 대기` : "글로 옮기는 중이에요";
   if (e.status === "failed") return "녹음을 옮기지 못했어요";
   if (e.lines) return `${e.confirmed}/${e.lines}문장 확인`;
   return e.copied ? "복사함" : "";

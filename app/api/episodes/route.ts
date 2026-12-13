@@ -65,6 +65,7 @@ export async function POST(req: Request) {
        ${hasGuests && b.guestConsent ? new Date().toISOString() : null})
     returning id`) as { id: number }[];
   const id = Number(rows[0].id);
+  if (segments.length) await sql`update episodes set transcript_done = true where id = ${id}`;
   if (segments.length)
     await sql.query(
       `insert into segments (episode_id, start_sec, speaker, text, idx)

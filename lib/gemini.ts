@@ -1,0 +1,164 @@
+// Google Gemini (AI Studio 무료 키) — 파일 올리기·구간별 글 옮기기
+const BASE = "https://generativelanguage.googleapis.com";
+const KEY = () => process.env.GEMINI_API_KEY || "";
+export const MODEL = () => process.env.GEMINI_MODEL || "gemini-2.5-flash";
+// 로컬 시험 전용 가짜 AI (개발 모드 + GEMINI_FAKE). 배포에선 동작 안 함
+export const FAKE = process.env.NODE_ENV !== "production" ? process.env.GEMINI_FAKE || "" : "";
+export const geminiReady = () => Boolean(KEY()) || Boolean(FAKE);
+
+export class GeminiError extends Error {
+  constructor(public status: number, message: string, public retryable: boolean) {
+    super(message);
+  }
+}
+
+async function check(r: Response, what: string) {
+  if (r.ok) return r;
+  const body = await r.text().catch(() => "");
+  const retry = r.status === 429 || r.status >= 500;
+  throw new GeminiError(r.status, `${what} ${r.status}: ${body.slice(0, 300)}`, retry);
+}
+
+// 녹음 스트림을 Gemini Files API로 바로 넘긴다 (서버 메모리에 전부 담지 않음)
+export async function uploadFile(stream: ReadableStream<Uint8Array>, size: number, mime: string, displayName: string) {
+  if (FAKE) return { name: "files/fake", uri: "fake://audio", state: "ACTIVE", mimeType: mime };
+  const start = await check(
+    await fetch(`${BASE}/upload/v1beta/files?key=${KEY()}`, {
+      method: "POST",
+      headers: {
+        "X-Goog-Upload-Protocol": "resumable",
+        "X-Goog-Upload-Command": "start",
+        "X-Goog-Upload-Header-Content-Length": String(size),
+        "X-Goog-Upload-Header-Content-Type": mime,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ file: { display_name: displayName } }),
+    }),
+    "upload-start",
+  );
+  const url = start.headers.get("x-goog-upload-url");
+  if (!url) throw new GeminiError(500, "upload url missing", true);
+  const up = await check(
+    await fetch(url, {
+      method: "POST",
+      headers: { "Content-Length": String(size), "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize" },
+      body: stream,
+      // @ts-expect-error node fetch 스트림 업로드
+      duplex: "half",
+    }),
+    "upload",
+  );
+  const j = (await up.json()) as { file: { name: string; uri: string; state: string; mimeType: string } };
+  return j.file;
+}
+
+export async function waitActive(name: string, timeoutMs = 120_000) {
+  if (FAKE) return { state: "ACTIVE", uri: "fake://audio", mimeType: "audio/mpeg" };
+  const t0 = Date.now();
+  for (;;) {
+    const r = await check(await fetch(`${BASE}/v1beta/${name}?key=${KEY()}`), "file-get");
+    const f = (await r.json()) as { state: string; uri: string; mimeType: string };
+    if (f.state === "ACTIVE") return f;
+    if (f.state === "FAILED") throw new GeminiError(422, "녹음 파일을 읽지 못했어요", false);
+    if (Date.now() - t0 > timeoutMs) throw new GeminiError(504, "file processing timeout", true);
+    await new Promise((res) => setTimeout(res, 3000));
+  }
+}
+
+export async function deleteFile(name: string) {
+  if (FAKE) return;
+  await fetch(`${BASE}/v1beta/${name}?key=${KEY()}`, { method: "DELETE" }).catch(() => {});
+}
+
+type Part = { text: string } | { file_data: { mime_type: string; file_uri: string } };
+
+export async function generateJson<T>(parts: Part[], schema: object, maxOutputTokens = 32768): Promise<T> {
+  const r = await check(
+    await fetch(`${BASE}/v1beta/models/${MODEL()}:generateContent?key=${KEY()}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: schema,
+          temperature: 0.1,
+          maxOutputTokens,
+          thinkingConfig: { thinkingBudget: 0 },
+        },
+      }),
+    }),
+    "generate",
+  );
+  const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[] };
+  const text = j.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new GeminiError(502, `AI 응답을 읽지 못했어요 (${j.candidates?.[0]?.finishReason ?? "no candidate"})`, true);
+  }
+}
+
+const SEG_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    segments: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: { start: { type: "STRING" }, speaker: { type: "STRING" }, text: { type: "STRING" } },
+        required: ["start", "speaker", "text"],
+      },
+    },
+  },
+  required: ["segments"],
+};
+
+export type RawSeg = { start: string; speaker: string; text: string };
+
+function peopleLine(hosts: string[], guests: string[], known: string[]) {
+  return [
+    `진행자: ${hosts.length ? hosts.join(", ") : "(이름 모름)"}`,
+    `게스트: ${guests.length ? guests.join(", ") : "없음"}`,
+    known.length ? `앞 구간에서 이미 쓴 말한 사람 표기: ${known.join(", ")} (같은 사람은 같은 표기를 계속 쓰세요)` : "",
+  ].filter(Boolean).join("\n");
+}
+
+// 녹음의 한 구간(예: 10:00~20:00)만 받아 적기
+export async function transcribeAudioChunk(file: { uri: string; mime: string }, fromSec: number, toSec: number, hosts: string[], guests: string[], known: string[]) {
+  if (FAKE === "fail") throw new GeminiError(500, "generate 500: fake", true);
+  if (FAKE) {
+    await new Promise((r) => setTimeout(r, 400));
+    const m = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+    return [
+      { start: m(fromSec + 3), speaker: hosts[0] ?? "화자 1", text: `${m(fromSec)} 구간 시작이에요. 오늘 이야기 이어 갈게요.` },
+      { start: m(fromSec + 40), speaker: guests[0] ?? "화자 2", text: "네, 작은가계 운영은 숫자부터 보는 게 중요했어요." },
+      { start: m(fromSec + 200), speaker: "화자 3", text: "잠깐 광고 듣고 올게요." },
+    ];
+  }
+  const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const prompt = `팟캐스트 녹음을 받아 적는 일입니다.
+녹음의 ${fmt(fromSec)}부터 ${fmt(toSec)}까지 구간만 한국어 그대로 받아 적으세요. 이 구간 밖의 말은 적지 마세요.
+- 말한 사람이 바뀌거나 문장이 끝날 때마다 구간을 나누고, 구간이 시작하는 시각을 녹음 맨 처음 기준 "분:초"(예: 12:40, 1시간 넘으면 75:10)로 적으세요.
+- 말한 사람: 아래 이름 중 목소리·호칭·자기소개로 누구인지 확실하면 그 이름을, 확실하지 않으면 "화자 1", "화자 2"처럼 번호로 적으세요.
+${peopleLine(hosts, guests, known)}
+- 들린 말만 적고 지어내거나 요약하지 마세요. 알아들을 수 없는 부분은 [들리지 않음]으로 적으세요.
+- 음악·광고 효과음만 있는 부분은 적지 않아도 됩니다.`;
+  const r = await generateJson<{ segments: RawSeg[] }>([{ file_data: { mime_type: file.mime, file_uri: file.uri } }, { text: prompt }], SEG_SCHEMA);
+  return r.segments ?? [];
+}
+
+// 대본(글) 한 덩어리를 말한 사람별 문단으로 나누기
+export async function splitScriptChunk(text: string, hosts: string[], guests: string[], known: string[]) {
+  if (FAKE) return text.split(/\n\s*\n/).filter((x) => x.trim()).map((x, i) => ({ start: "", speaker: i % 2 ? guests[0] ?? "화자 2" : hosts[0] ?? "화자 1", text: x.trim() }));
+  const prompt = `팟캐스트 대본을 말한 사람별 문단으로 나누는 일입니다.
+- 원문 문장을 고치거나 요약하지 말고 그대로 두고, 말한 사람이 바뀌는 곳에서만 나누세요.
+- start 칸은 빈 문자열("")로 두세요.
+- 말한 사람: 아래 이름 중 대본의 표시(예: "진행자:", 이름)나 내용으로 확실하면 그 이름을, 아니면 "화자 1", "화자 2"처럼 번호로 적으세요.
+${peopleLine(hosts, guests, known)}
+
+[대본]
+${text}`;
+  const r = await generateJson<{ segments: RawSeg[] }>([{ text: prompt }], SEG_SCHEMA);
+  return r.segments ?? [];
+}

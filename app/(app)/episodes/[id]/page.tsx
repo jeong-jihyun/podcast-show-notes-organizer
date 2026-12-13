@@ -7,6 +7,9 @@ import { PageTitle } from "@/components/Shell";
 import { StatusChip } from "@/components/Episode";
 import { Icon } from "@/components/Icons";
 import { DeleteSampleButton } from "@/components/SampleButtons";
+import { TranscribeProgress, AttachAudio, StartScript, TranscriptLink } from "@/components/TranscribePanel";
+import { sql } from "@/lib/db";
+import { getUsage } from "@/lib/auth";
 
 function kdate(iso: string) {
   const k = new Date(new Date(iso).getTime() + 9 * 3600e3);
@@ -17,20 +20,27 @@ function StageNote({ stage }: { stage: number }) {
   return <p className="stage-note">이 화면은 {stage}단계에서 고치고 확인할 수 있게 열려요</p>;
 }
 
-export default async function EpisodeDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string }> }) {
+export default async function EpisodeDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string; err?: string }> }) {
   const user = await requireUser();
   const { id } = await params;
-  const { new: isNew } = await searchParams;
+  const { new: isNew, err } = await searchParams;
   const e = await getEpisode(user.id, Number(id));
   if (!e) notFound();
   const parts = await getEpisodeParts(e.id);
   const audio = e.source === "audio";
-  const cur = stepIndex(e.status);
+  const jobRows = (await sql`select status, transcript_done, chunk_total, chunk_done, gem_uri is not null as prepared, job_error, source,
+      extract(epoch from (now() - job_updated_at))::int as idle_sec, audio_pathname is not null as has_audio
+      from episodes where id = ${e.id}`) as ({ has_audio: boolean } & Parameters<typeof TranscribeProgress>[0]["initial"])[];
+  const job = { ...jobRows[0], segments: e.segments };
+  const usage = await getUsage(user);
+  const tDone = job.transcript_done || (e.segments > 0 && e.status !== "transcribing");
+  let cur = stepIndex(e.status);
+  if (e.status === "transcribing" && job.transcript_done) cur = 2;
   const noEv = parts.notes.filter((n) => n.evidence_sec == null).length;
   const steps = [
     { t: audio ? "녹음 올림" : "대본 넣음", d: audio ? `${e.audio_name} · ${e.duration_sec ? formatTime(e.duration_sec) : ""}` : `${e.script_len.toLocaleString()}자${e.script_format === "srt" ? ` · 자막 ${e.segments}구간` : ""}` },
-    { t: audio ? "글로 옮기기 · 말한 사람 구분" : "대본 정리 · 말한 사람 구분", d: e.segments ? `${e.segments}구간 · 말한 사람 ${parts.speakers}명` : "3단계에서 연결돼요" },
-    { t: "요약·챕터·링크 초안", d: e.lines ? `요약 ${e.lines}문장 · 챕터 ${e.chapters}개 · 링크 ${e.links}개` : "4~5단계에서 연결돼요" },
+    { t: audio ? "글로 옮기기 · 말한 사람 구분" : "대본 정리 · 말한 사람 구분", d: e.status === "failed" ? "옮기지 못했어요 · 다시 시도해 주세요" : e.status === "transcribing" && !job.transcript_done ? `옮기는 중 · ${e.segments}구간` : e.segments ? `${e.segments}구간 · 말한 사람 ${parts.speakers}명` : audio ? "녹음 파일을 올리면 시작돼요" : "시작 버튼을 누르면 나눠요" },
+    { t: "요약·챕터·링크 초안", d: e.lines ? `요약 ${e.lines}문장 · 챕터 ${e.chapters}개 · 링크 ${e.links}개` : tDone ? "옮긴 글 완료 · 초안 만들기는 4단계에서 연결돼요" : "글 옮기기가 끝나면 만들어요" },
     { t: "진행자 확인", d: e.lines ? `${e.confirmed}/${e.lines}문장 확인${noEv ? ` · 근거 없음 ${noEv}` : ""}` : "근거 시각을 보고 문장을 확인해요" },
     { t: "확인 완료", d: "확인한 문장만 발행용에 들어가요" },
     { t: "발행용 복사", d: e.copied ? "복사함" : "도구가 대신 발행하지 않아요" },
@@ -54,7 +64,12 @@ export default async function EpisodeDetail({ params, searchParams }: { params: 
   return (
     <>
       <PageTitle title={`${e.number != null ? `EP.${e.number} ` : ""}${e.title}`} back="/episodes" right={<StatusChip status={e.status} />} />
-      {isNew && <div className="info" role="status">에피소드를 저장했어요. {audio ? "글 옮기기는 3단계에서 연결되면 바로 시작돼요." : "초안 만들기는 4단계에서 연결돼요."}</div>}
+      {isNew && <div className="info" role="status">에피소드를 저장했어요.</div>}
+      {err && <div className="info" role="alert" style={{ background: "var(--high-bg)", color: "var(--high)" }}>{err}</div>}
+      {!e.is_sample && audio && e.status === "input" && !job.has_audio && <AttachAudio userId={user.id} id={e.id} remaining={usage.remaining} />}
+      {!e.is_sample && !audio && e.script_format !== "srt" && e.status === "input" && <StartScript id={e.id} />}
+      {!e.is_sample && (e.status === "failed" || (e.status === "transcribing" && !job.transcript_done)) && <TranscribeProgress id={e.id} initial={job} />}
+      {e.segments > 0 && !(e.status === "transcribing" && !job.transcript_done) && <TranscriptLink id={e.id} segments={e.segments} speakers={parts.speakers} />}
       {e.is_sample && <div className="info" role="status">샘플 에피소드예요. 처리 분량은 차감되지 않아요. 아래 순서대로 녹음이 쇼노트가 되는 과정을 볼 수 있고, 단계가 완성될 때마다 고치고 확인하는 화면이 열려요.</div>}
 
       <div className="detail-grid">
@@ -86,22 +101,9 @@ export default async function EpisodeDetail({ params, searchParams }: { params: 
         </div>
       </div>
 
-      {parts.segments.length > 0 && (
-        <section className="card">
-          <div className="row between"><h3 style={{ margin: 0 }}>① 옮긴 글</h3><span className="muted small">{e.segments}구간 · {parts.speakers}명</span></div>
-          <div className="seg-list">
-            {parts.segments.map((s, i) => (
-              <div key={i} className="seg-row"><span className="mono">{formatTime(s.start_sec)}</span><b>{s.speaker}</b><span>{s.text}</span></div>
-            ))}
-          </div>
-          {e.segments > parts.segments.length && <p className="muted small" style={{ margin: "6px 0 0" }}>… 외 {e.segments - parts.segments.length}구간</p>}
-          <StageNote stage={3} />
-        </section>
-      )}
-
       {parts.notes.length > 0 && (
         <section className="card">
-          <div className="row between"><h3 style={{ margin: 0 }}>② 쇼노트 초안</h3><span className="muted small">{e.confirmed}/{e.lines} 확인</span></div>
+          <div className="row between"><h3 style={{ margin: 0 }}>① 쇼노트 초안</h3><span className="muted small">{e.confirmed}/{e.lines} 확인</span></div>
           <div className="seg-list">
             {parts.notes.map((n, i) => {
               const tone = n.evidence_sec == null ? "high" : n.confirmed ? "ok" : "low";
@@ -122,7 +124,7 @@ export default async function EpisodeDetail({ params, searchParams }: { params: 
 
       {built.length > 0 && (
         <section className="card">
-          <div className="row between"><h3 style={{ margin: 0 }}>③ 챕터</h3><span className={`sev ${chk.ok ? "ok" : "mid"}`}>{chk.ok ? "유튜브 형식 맞음" : "형식 확인 필요"}</span></div>
+          <div className="row between"><h3 style={{ margin: 0 }}>② 챕터</h3><span className={`sev ${chk.ok ? "ok" : "mid"}`}>{chk.ok ? "유튜브 형식 맞음" : "형식 확인 필요"}</span></div>
           <div className="seg-list">
             {built.map((c, i) => (
               <div key={i} className="ch-row"><span className="mono">{formatTime(c.startSec)}</span><span className="ellipsis">{c.title}</span><span className="muted small">{formatDuration(c.lengthSec)}</span></div>
@@ -134,7 +136,7 @@ export default async function EpisodeDetail({ params, searchParams }: { params: 
 
       {parts.links.length > 0 && (
         <section className="card">
-          <div className="row between"><h3 style={{ margin: 0 }}>④ 언급된 링크</h3><span className="muted small">{parts.links.length}개</span></div>
+          <div className="row between"><h3 style={{ margin: 0 }}>③ 언급된 링크</h3><span className="muted small">{parts.links.length}개</span></div>
           <div className="seg-list">
             {parts.links.map((l, i) => {
               const [tone, label] = !l.url ? ["mid", "주소 없음"] : l.sponsored ? ["low", "협찬"] : l.reachable ? ["ok", "열림"] : ["mid", "안 열림"];
@@ -153,7 +155,7 @@ export default async function EpisodeDetail({ params, searchParams }: { params: 
 
       {pub.length > 0 && (
         <section className="card">
-          <h3 style={{ marginTop: 0 }}>⑤ 발행용 텍스트 미리 보기</h3>
+          <h3 style={{ marginTop: 0 }}>④ 발행용 텍스트 미리 보기</h3>
           {pub.map((x) => (
             <details key={x.p} className="pub">
               <summary><b>{PLATFORM_LABEL[x.p]}</b><span className="muted small">{x.length.toLocaleString()}자 · 제외 {x.excluded}문장</span></summary>
