@@ -15,7 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
   if (!code || saved !== `${p}.${url.searchParams.get("state")}`) return fail("oauth");
   try {
     await ensureSchema();
-    const me = await fetchProfile(p, code, url.origin);
+    const me = await fetchProfile(p, code, url.origin, url.searchParams.get("state") ?? "");
     const session = await startSession(me.email, { name: me.name, provider: p });
     const res = withSession(NextResponse.redirect(new URL("/", url.origin)), session);
     res.cookies.delete("sn_oauth");

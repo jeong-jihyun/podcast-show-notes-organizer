@@ -9,7 +9,7 @@ const ERR: Record<string, string> = {
   oauth_off: "이 로그인 방법은 아직 준비 중이에요. 메일 번호로 로그인해 주세요.",
 };
 
-export default function LoginForm({ error, google, kakao }: { error?: string; google: boolean; kakao: boolean }) {
+export default function LoginForm({ error, google, kakao, naver = false }: { error?: string; google: boolean; kakao: boolean; naver?: boolean }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
@@ -54,9 +54,10 @@ export default function LoginForm({ error, google, kakao }: { error?: string; go
 
   return (
     <>
-      {(google || kakao) && (
+      {(google || kakao || naver) && (
         <div className="social">
           {kakao && <a className="social-btn kakao" href="/api/auth/oauth/kakao/start"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#191919" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.7c-.1.3.3.6.6.4l4.3-2.9c.5.1.9.1 1.4.1 5.5 0 10-3.6 10-8S17.5 3 12 3z" /></svg>카카오로 시작하기</a>}
+          {naver && <a className="social-btn naver" href="/api/auth/oauth/naver/start"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#fff" d="M15.6 12.8 8.1 2H2v20h6.4V11.2L15.9 22H22V2h-6.4z" /></svg>네이버로 시작하기</a>}
           {google && <a className="social-btn google" href="/api/auth/oauth/google/start"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z" /><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8C3.9 20.6 7.7 23 12 23z" /><path fill="#FBBC05" d="M5.8 14.1c-.2-.7-.4-1.4-.4-2.1s.1-1.4.4-2.1V7.1H2.1C1.4 8.6 1 10.2 1 12s.4 3.4 1.1 4.9l3.7-2.8z" /><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2.1 15 1 12 1 7.7 1 3.9 3.4 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z" /></svg>구글로 시작하기</a>}
           <div className="or"><span>또는 메일로</span></div>
         </div>

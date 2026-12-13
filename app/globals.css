@@ -427,3 +427,4 @@ a.type-card { text-decoration: none; }
 .social-btn.google { background: #fff; color: #1F1F1F; border: 1px solid #DADCE0; }
 .or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 6px 0 0; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.social-btn.naver { background: #03C75A; color: #fff; }

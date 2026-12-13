@@ -11,7 +11,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
   u.searchParams.set("client_id", OAUTH[p].id!);
   u.searchParams.set("redirect_uri", redirectUri(origin, p));
   u.searchParams.set("response_type", "code");
-  u.searchParams.set("scope", OAUTH[p].scope);
+  if (OAUTH[p].scope) u.searchParams.set("scope", OAUTH[p].scope);
   u.searchParams.set("state", state);
   if (p === "google") u.searchParams.set("prompt", "select_account");
   const res = NextResponse.redirect(u);
