@@ -29,9 +29,6 @@ svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-widt
   padding: 0 var(--pad); padding-top: env(safe-area-inset-top);
   background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid transparent; }
 .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; letter-spacing: -.6px; color: var(--dark); }
-.logo i { width: 28px; height: 28px; border-radius: 8px; background: var(--grad); display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 5px; flex: none; }
-.logo i b { background: #fff; border-radius: 2px; }
-.logo i b:nth-child(4) { background: var(--accent); }
 .topbar .spacer { flex: 1; }
 .topbar .who { font-size: 13px; color: var(--muted); max-width: 40vw; }
 .icon-btn { width: 44px; height: 44px; flex: none; border-radius: 12px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; }
@@ -462,3 +459,9 @@ a.type-card { text-decoration: none; }
 .bar { overflow: hidden; }
 .note-card .ev { min-height: 36px; }
 @media (max-width: 599px) { input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { font-size: 16px !important; } }
+.logo-mark { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1; }
+.logo-sub { font-weight: 700; letter-spacing: .14em; color: #6B6F9A; white-space: nowrap; text-transform: none; }
+.logo-sub .sep { margin: 0 .35em; color: #8E86F0; }
+.logo-mark.light .logo-sub { color: rgba(255,255,255,.8); }
+.box .logo-mark { align-items: flex-start; }
+.box[style*="center"] .logo-mark { align-items: center; }
