@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomInt } from "node:crypto";
 import { sql, ensureSchema, hasDb } from "@/lib/db";
 import { hash, newToken } from "@/lib/auth";
 import { mailReady, sendLoginMail } from "@/lib/mail";
@@ -18,10 +19,11 @@ export async function POST(req: Request) {
   const recent = (await sql`select count(*)::int as n from login_tokens where email = ${addr} and created_at > now() - interval '1 minute'`) as { n: number }[];
   if (recent[0].n >= 10) return err(429, "RATE_LIMITED", "잠시 뒤에 다시 시도해 주세요");
   const token = newToken();
-  await sql`insert into login_tokens (token_hash, email, expires_at) values (${hash(token)}, ${addr}, now() + interval '15 minutes')`;
+  const code = String(randomInt(0, 1000000)).padStart(6, "0");
+  await sql`insert into login_tokens (token_hash, email, expires_at, code_hash) values (${hash(token)}, ${addr}, now() + interval '15 minutes', ${hash(`${addr}:${code}`)})`;
   const origin = new URL(req.url).origin;
   try {
-    await sendLoginMail(addr, `${origin}/api/auth/verify?token=${token}`);
+    await sendLoginMail(addr, `${origin}/api/auth/verify?token=${token}`, code);
   } catch (e) {
     console.error("mail failed", e);
     return err(502, "MAIL_FAILED", "메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요");

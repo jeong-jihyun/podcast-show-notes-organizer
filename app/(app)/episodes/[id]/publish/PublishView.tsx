@@ -63,7 +63,7 @@ export default function PublishView({ id, title, number, timed, duration, notes,
           {out.excluded > 0 && <p className="muted small" style={{ margin: "8px 0 0" }}>확인하지 않았거나 근거가 없는 {out.excluded}문장은 빠졌어요</p>}
           {show ? <pre className="pub-box">{out.text}</pre> : <button className="btn ghost" onClick={() => setShow(true)}>미리 보기 펼치기</button>}
           <button className="btn" onClick={copy}><Icon name="file" />{done[p] ? "다시 복사" : `${PLATFORM_LABEL[p]}용 복사`}</button>
-          <p className="muted small" style={{ textAlign: "center", margin: "8px 0 0" }}>쇼노트함은 대신 발행하지 않아요. 복사해서 각 플랫폼에 직접 붙여넣어 주세요.</p>
+          <p className="muted small" style={{ textAlign: "center", margin: "8px 0 0" }}>에피노트는 대신 발행하지 않아요. 복사해서 각 플랫폼에 직접 붙여넣어 주세요.</p>
         </section>
       )}
       {!embedded && <div className="grid2">

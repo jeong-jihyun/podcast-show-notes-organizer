@@ -69,7 +69,7 @@ const pub = (["podcast", "youtube", "blog"] as C.Platform[]).map((p) => ({ p, ..
 const st = C.noteStats(lines);
 
 const md: string[] = [];
-md.push(`# 쇼노트함 샘플 결과물 — EP.${ep.number} ${ep.title}`);
+md.push(`# 에피노트 샘플 결과물 — EP.${ep.number} ${ep.title}`);
 md.push("");
 md.push("> 가상의 에피소드 1편을 앱의 계산 엔진(lib/core.ts)으로 처리한 결과입니다. 이름·가게·주소(example.com)는 모두 예시예요.");
 md.push("> 옮긴 글과 요약 문장은 3~4단계에서 Gemini가 만들 부분이라 이번엔 예시로 직접 넣었고, 근거 시각 맞추기·챕터·링크·발행용 텍스트는 실제 엔진이 계산했어요.");

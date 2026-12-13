@@ -124,7 +124,7 @@ export default function EpisodeWorkspace(p: Props) {
         {tab === "publish" && (
           <>
             <PublishView embedded id={p.id} title={p.title} number={p.number} timed={p.timed} duration={p.duration} notes={p.notes} chapters={p.chapters} links={p.links} template={p.template} copied={p.copied} />
-            {p.watermark && !locked && <p className="muted small" style={{ margin: "8px 0 0" }}>무료 요금제는 글 끝에 &lsquo;쇼노트함으로 정리했어요&rsquo;가 붙어요. <Link href="/my#plans" className="text-link">프로에서 없애기</Link></p>}
+            {p.watermark && !locked && <p className="muted small" style={{ margin: "8px 0 0" }}>무료 요금제는 글 끝에 &lsquo;에피노트로 정리했어요&rsquo;가 붙어요. <Link href="/my#plans" className="text-link">프로에서 없애기</Link></p>}
             {p.downloadSlot}
           </>
         )}

@@ -8,7 +8,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
     ctx=b.new_context(viewport={"width":390,"height":844},accept_downloads=True); pg=ctx.new_page()
     em=f"re{int(time.time())}@example.com"
-    pg.goto(B+"/login"); pg.fill("#email",em); pg.click("button:has-text('로그인 링크 받기')"); pg.wait_for_selector("text=메일을 보냈어요")
+    pg.goto(B+"/login"); pg.fill("#email",em); pg.click("button:has-text('로그인 번호 받기')"); pg.wait_for_selector("#code")
     pg.goto(open("/tmp/last-login-link.txt").read()); pg.wait_for_load_state("networkidle")
     uid=psql(f"select id from users where email='{em}'")
     pg.goto(B+"/"); ok(pg.locator(".home-hero").count()==1 and pg.locator(".start-grid .type-card").count()==3,"홈: 한 줄 약속 + 시작 카드 3개")

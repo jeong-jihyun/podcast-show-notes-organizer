@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Logo } from "./Logo";
 import { usePathname } from "next/navigation";
 import { Icon } from "./Icons";
 
@@ -22,8 +23,8 @@ export function Shell({ email, children }: { email: string; children: React.Reac
   return (
     <>
       <header className="topbar">
-        <Link href="/" className="logo" aria-label="쇼노트함 홈">
-          <i><b /><b /><b /><b /></i>쇼노트함
+        <Link href="/" className="logo" aria-label="에피노트 홈">
+          <Logo size={22} />
         </Link>
         <span className="spacer" />
         <span className="who ellipsis" title={email}>{email}</span>

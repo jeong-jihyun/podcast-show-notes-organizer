@@ -414,3 +414,16 @@ a.type-card { text-decoration: none; }
 @media (max-width: 400px) { .ep-tabs button { padding: 0 6px; font-size: 14px; } .ep-tabs em { padding: 0 4px; font-size: 10.5px; } }
 .dl-grid { grid-template-columns: repeat(3, 1fr); }
 .dl-grid .btn { font-size: 14px; white-space: nowrap; gap: 4px; }
+.wordmark { font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--dark); white-space: nowrap; }
+.wordmark span { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.wordmark.light, .wordmark.light span { color: #fff; background: none; -webkit-text-fill-color: #fff; }
+.auth-h { font-size: 22px; line-height: 1.4; margin: 0 0 22px; }
+.auth-sub { margin: 0 0 14px; line-height: 1.6; }
+.code-input { font-size: 26px; letter-spacing: 10px; text-align: center; font-weight: 800; }
+.auth-links { display: flex; justify-content: space-between; margin: 12px 0; font-size: 14px; }
+.social { display: grid; gap: 10px; margin-bottom: 6px; }
+.social-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border-radius: 14px; font-weight: 700; font-size: 16px; text-decoration: none; }
+.social-btn.kakao { background: #FEE500; color: #191919; }
+.social-btn.google { background: #fff; color: #1F1F1F; border: 1px solid #DADCE0; }
+.or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }

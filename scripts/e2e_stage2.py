@@ -6,8 +6,8 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
     pg=b.new_page(viewport={"width":390,"height":844})
     pg.goto(B+"/"); ok("/login" in pg.url,"로그아웃 상태 홈 → 로그인 이동")
-    pg.fill("#email","host@example.com"); pg.click("button:has-text('로그인 링크 받기')")
-    pg.wait_for_selector("text=메일을 보냈어요"); link=open("/tmp/last-login-link.txt").read()
+    pg.fill("#email","host@example.com"); pg.click("button:has-text('로그인 번호 받기')")
+    pg.wait_for_selector("#code"); link=open("/tmp/last-login-link.txt").read()
     pg.goto(link); ok(pg.url.rstrip("/")==B,"메일 링크로 로그인")
     p2=b.new_page(); p2.goto(link); ok("error=expired" in p2.url,"같은 링크 재사용 거절"); p2.close()
     # 1) 녹음: 58:12

@@ -14,7 +14,7 @@ export const PLAN_ROWS: { label: string; free: string; pro: string }[] = [
   { label: "발행 글 끝 안내 문구", free: "붙음", pro: "없음" },
   { label: "공동 진행자", free: "없음", pro: "3명" },
 ];
-export const WATERMARK = "쇼노트함으로 정리했어요";
+export const WATERMARK = "에피노트로 정리했어요";
 export const PRO_ONLY_FORMATS = ["docx", "pdf", "xlsx"];
 
 export function monthKey(d = new Date()) {

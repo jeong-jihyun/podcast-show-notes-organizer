@@ -74,12 +74,12 @@ export async function toDocx(d: Doc) {
       children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [row(b.table.head, true), ...b.table.rows.map((r) => row(r))] }));
     }
   }
-  return Buffer.from(await Packer.toBuffer(new Document({ creator: "쇼노트함", title: d.title, sections: [{ children }] })));
+  return Buffer.from(await Packer.toBuffer(new Document({ creator: "에피노트", title: d.title, sections: [{ children }] })));
 }
 
 export async function toXlsx(d: Doc) {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "쇼노트함";
+  wb.creator = "에피노트";
   const used = new Set<string>();
   for (const b of d.blocks) {
     let name = b.h.replace(/[\\/?*[\]:]/g, "").slice(0, 28) || "시트";
@@ -103,7 +103,7 @@ export async function toXlsx(d: Doc) {
 
 const FONT_DIR = path.join(process.cwd(), "assets", "fonts");
 export async function toPdf(d: Doc): Promise<Buffer> {
-  const doc = new PDFDocument({ size: "A4", margin: 48, info: { Title: d.title, Creator: "쇼노트함" } });
+  const doc = new PDFDocument({ size: "A4", margin: 48, info: { Title: d.title, Creator: "에피노트" } });
   const regular = fs.readFileSync(path.join(FONT_DIR, "NotoSansKR-Regular.otf"));
   const bold = fs.readFileSync(path.join(FONT_DIR, "NotoSansKR-Bold.otf"));
   doc.registerFont("R", regular);

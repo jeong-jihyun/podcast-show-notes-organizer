@@ -12,7 +12,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
     ctx=b.new_context(viewport={"width":390,"height":844}, permissions=["clipboard-read","clipboard-write"])
     pg=ctx.new_page()
-    pg.goto(B+"/login"); pg.fill("#email","full@example.com"); pg.click("button:has-text('로그인 링크 받기')"); pg.wait_for_selector("text=메일을 보냈어요")
+    pg.goto(B+"/login"); pg.fill("#email","full@example.com"); pg.click("button:has-text('로그인 번호 받기')"); pg.wait_for_selector("#code")
     pg.goto(open("/tmp/last-login-link.txt").read()); pg.wait_for_load_state("networkidle")
     uid=psql("select id from users where email='full@example.com'")
     r=pg.request.post(B+"/api/episodes",data={"title":"끝까지 시험","number":7,"hosts":["정진행"],"guests":["박소담"],"guestConsent":True,"source":"audio","audio":{"fileName":"ep.m4a","durationSec":1800}})

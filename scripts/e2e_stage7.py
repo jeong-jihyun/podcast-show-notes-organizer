@@ -4,7 +4,7 @@ B="http://localhost:3100"
 def ok(c,m): print(("OK " if c else "FAIL ")+m, flush=True)
 def psql(q): return subprocess.run(["psql","-h","/tmp","-p","5433","-U","postgres","shownote","-tAc",q],capture_output=True,text=True).stdout.strip()
 def login(ctx, email):
-    pg=ctx.new_page(); pg.goto(B+"/login"); pg.fill("#email",email); pg.click("button:has-text('로그인 링크 받기')"); pg.wait_for_selector("text=메일을 보냈어요")
+    pg=ctx.new_page(); pg.goto(B+"/login"); pg.fill("#email",email); pg.click("button:has-text('로그인 번호 받기')"); pg.wait_for_selector("#code")
     pg.goto(open("/tmp/last-login-link.txt").read()); pg.wait_for_load_state("networkidle"); return pg
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])

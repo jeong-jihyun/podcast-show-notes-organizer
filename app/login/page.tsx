@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
+import { oauthReady } from "@/lib/oauth";
+import { Logo } from "@/components/Logo";
 import LoginForm from "./LoginForm";
 
 export const dynamic = "force-dynamic";
@@ -10,13 +12,9 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="auth">
       <div className="box">
-        <div className="logo" style={{ marginBottom: 20 }}><i><b /><b /><b /><b /></i>쇼노트함</div>
-        <div className="hero">
-          <p>SHOWNOTE</p>
-          <h1 style={{ fontSize: 22, lineHeight: "30px", margin: "6px 0 8px" }}>녹음 끝나면<br />쇼노트 초안까지</h1>
-          <p>글 옮기기 · 근거 시각 요약 · 챕터 · 발행용</p>
-        </div>
-        <LoginForm error={error} />
+        <div style={{ marginBottom: 18 }}><Logo size={30} /></div>
+        <h1 className="auth-h">녹음이나 대본을 넣으면<br />발행할 쇼노트가 나와요</h1>
+        <LoginForm error={error} google={oauthReady("google")} kakao={oauthReady("kakao")} />
       </div>
     </div>
   );

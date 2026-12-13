@@ -6,7 +6,7 @@ def psql(q): return subprocess.run(["psql","-h","/tmp","-p","5433","-U","postgre
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
     ctx=b.new_context(viewport={"width":390,"height":844},accept_downloads=True); pg=ctx.new_page()
-    pg.goto(B+"/login"); pg.fill("#email","plan@example.com"); pg.click("button:has-text('로그인 링크 받기')"); pg.wait_for_selector("text=메일을 보냈어요")
+    pg.goto(B+"/login"); pg.fill("#email","plan@example.com"); pg.click("button:has-text('로그인 번호 받기')"); pg.wait_for_selector("#code")
     pg.goto(open("/tmp/last-login-link.txt").read()); pg.wait_for_load_state("networkidle")
     pg.goto(B+"/episodes/new"); pg.click("button[role=tab]:has-text('대본·스토리보드')")
     pg.click("button:has-text('워드 스토리보드 넣기')"); pg.wait_for_selector(".plan-files li")

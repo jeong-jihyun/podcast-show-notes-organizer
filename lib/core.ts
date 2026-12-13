@@ -1,4 +1,4 @@
-// 쇼노트함 계산 엔진 (설계서 app/core.js 대응) — 순수 함수만 둔다.
+// 에피노트 계산 엔진 (설계서 app/core.js 대응) — 순수 함수만 둔다.
 // 화면과 서버(API)가 같은 함수를 쓰고, 서버 결과를 기준으로 삼는다.
 
 export type Status = "input" | "transcribing" | "drafted" | "reviewing" | "confirmed" | "copied" | "failed";

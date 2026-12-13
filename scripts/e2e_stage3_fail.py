@@ -6,7 +6,7 @@ def psql(q): return subprocess.run(["psql","-h","/tmp","-p","5433","-U","postgre
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
     pg=b.new_page(viewport={"width":390,"height":844})
-    pg.goto(B+"/login"); pg.fill("#email","s3f@example.com"); pg.click("button:has-text('로그인 링크 받기')"); pg.wait_for_selector("text=메일을 보냈어요")
+    pg.goto(B+"/login"); pg.fill("#email","s3f@example.com"); pg.click("button:has-text('로그인 번호 받기')"); pg.wait_for_selector("#code")
     pg.goto(open("/tmp/last-login-link.txt").read()); pg.wait_for_load_state("networkidle")
     uid=psql("select id from users where email='s3f@example.com'")
     r=pg.request.post(B+"/api/episodes",data={"title":"실패 시험","source":"audio","audio":{"fileName":"a.mp3","durationSec":600}}); eid=r.json()["data"]["id"]
