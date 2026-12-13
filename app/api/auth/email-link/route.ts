@@ -12,8 +12,8 @@ export async function POST(req: Request) {
   const addr = String(email ?? "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr) || addr.length > 200)
     return NextResponse.json({ error: { code: "VALIDATION_FAILED", message: "메일 주소를 확인해 주세요", fields: [{ field: "email", reason: "메일 주소를 확인해 주세요" }] } }, { status: 400 });
-  if (!mailReady) return err(503, "MAIL_NOT_READY", "메일 발송 설정이 아직 끝나지 않았어요");
   await ensureSchema();
+  if (!mailReady) return err(503, "MAIL_NOT_READY", "메일 발송 설정이 아직 끝나지 않았어요");
   // 분당 발송 제한 (사용자당 10회)
   const recent = (await sql`select count(*)::int as n from login_tokens where email = ${addr} and created_at > now() - interval '1 minute'`) as { n: number }[];
   if (recent[0].n >= 10) return err(429, "RATE_LIMITED", "잠시 뒤에 다시 시도해 주세요");
