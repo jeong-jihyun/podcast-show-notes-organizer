@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { listEpisodes, EpisodeRow } from "@/lib/episodes";
 import { PageTitle, Empty } from "@/components/Shell";
 import { EpisodeCard } from "@/components/Episode";
@@ -13,7 +13,7 @@ const FILTERS: { key: string; label: string; test: (e: EpisodeRow) => boolean }[
 ];
 
 export default async function Episodes({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
-  const user = (await getUser())!;
+  const user = await requireUser();
   const { f = "all" } = await searchParams;
   const all = await listEpisodes(user.id);
   const cur = FILTERS.find((x) => x.key === f) ?? FILTERS[0];

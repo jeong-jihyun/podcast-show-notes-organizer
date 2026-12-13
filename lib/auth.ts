@@ -35,3 +35,13 @@ export async function getUsage(user: User) {
   const quota = PLANS[user.plan].minutes + extra;
   return { month, used, quota, remaining: Math.max(0, quota - used) };
 }
+
+// 로그인 필요한 화면용: 레이아웃과 화면이 동시에 그려지므로 화면마다 확인한다
+export async function requireUser(): Promise<User> {
+  const u = await getUser();
+  if (!u) {
+    const { redirect } = await import("next/navigation");
+    redirect("/login");
+  }
+  return u!;
+}

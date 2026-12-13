@@ -1,8 +1,14 @@
 import nodemailer from "nodemailer";
 
-export const mailReady = Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
+const devMail = process.env.NODE_ENV !== "production" && !!process.env.LOCAL_PG_URL;
+export const mailReady = devMail || Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
 
 export async function sendLoginMail(to: string, link: string) {
+  if (devMail) {
+    // 로컬 시험: 메일 대신 파일에 링크를 남긴다
+    (await import("fs")).writeFileSync("/tmp/last-login-link.txt", link);
+    return;
+  }
   const t = nodemailer.createTransport({
     service: "gmail",
     auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },

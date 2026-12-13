@@ -1,8 +1,22 @@
 import { neon } from "@neondatabase/serverless";
 
 const url = process.env.DATABASE_URL || process.env.POSTGRES_URL || "";
-export const hasDb = Boolean(url);
-export const sql = hasDb ? neon(url) : (null as unknown as ReturnType<typeof neon>);
+// 로컬 시험 전용: 개발 모드에서 LOCAL_PG_URL이 있으면 로컬 Postgres를 같은 방식으로 쓴다 (배포에선 동작 안 함)
+const localPg = process.env.NODE_ENV !== "production" ? process.env.LOCAL_PG_URL || "" : "";
+export const hasDb = Boolean(url || localPg);
+
+type Sql = ReturnType<typeof neon>;
+function localSql(conn: string): Sql {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { Pool } = require("pg");
+  const pool = new Pool({ connectionString: conn });
+  const run = async (text: string, params: unknown[] = []) => (await pool.query(text, params)).rows;
+  const fn = ((strings: TemplateStringsArray, ...vals: unknown[]) =>
+    run(strings.reduce((a, s, i) => a + s + (i < vals.length ? `$${i + 1}` : ""), ""), vals)) as unknown as Sql;
+  (fn as unknown as { query: typeof run }).query = run;
+  return fn;
+}
+export const sql: Sql = localPg ? localSql(localPg) : url ? neon(url) : (null as unknown as Sql);
 
 // 첫 요청 때 표를 만든다 (있으면 건너뜀)
 const SCHEMA = [

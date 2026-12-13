@@ -1,10 +1,10 @@
-import { getUser, getUsage } from "@/lib/auth";
+import { requireUser, getUsage } from "@/lib/auth";
 import { PLANS, won } from "@/lib/plans";
 import { PageTitle } from "@/components/Shell";
 import { Icon } from "@/components/Icons";
 
 export default async function My() {
-  const user = (await getUser())!;
+  const user = await requireUser();
   const usage = await getUsage(user);
   const plan = PLANS[user.plan];
   return (

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { getEpisode, stepIndex } from "@/lib/episodes";
 import { formatTime, usageMinutes } from "@/lib/core";
 import { PageTitle } from "@/components/Shell";
@@ -13,7 +13,7 @@ function kdate(iso: string) {
 }
 
 export default async function EpisodeDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string }> }) {
-  const user = (await getUser())!;
+  const user = await requireUser();
   const { id } = await params;
   const { new: isNew } = await searchParams;
   const e = await getEpisode(user.id, Number(id));

@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { getUser, getUsage } from "@/lib/auth";
+import { requireUser, getUsage } from "@/lib/auth";
 import { listEpisodes } from "@/lib/episodes";
 import { Empty } from "@/components/Shell";
 import { EpisodeCard } from "@/components/Episode";
 import { Icon } from "@/components/Icons";
 
 export default async function Home() {
-  const user = (await getUser())!;
+  const user = await requireUser();
   const [usage, eps] = await Promise.all([getUsage(user), listEpisodes(user.id, 50)]);
   const working = eps.filter((e) => e.status === "input" || e.status === "transcribing");
   const waiting = eps.filter((e) => e.status === "drafted" || e.status === "reviewing");

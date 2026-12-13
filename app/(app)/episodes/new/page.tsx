@@ -1,10 +1,10 @@
-import { getUser, getUsage } from "@/lib/auth";
+import { requireUser, getUsage } from "@/lib/auth";
 import { nextNumber } from "@/lib/episodes";
 import { PageTitle } from "@/components/Shell";
 import NewEpisodeForm from "./NewEpisodeForm";
 
 export default async function NewEpisode() {
-  const user = (await getUser())!;
+  const user = await requireUser();
   const [usage, n] = await Promise.all([getUsage(user), nextNumber(user.id)]);
   return (
     <div style={{ maxWidth: 760 }}>
